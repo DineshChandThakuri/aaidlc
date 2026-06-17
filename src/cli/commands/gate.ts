@@ -1,0 +1,205 @@
+import { Command } from 'commander'
+import ora from 'ora'
+import chalk from 'chalk'
+import { loadConfig } from '../../core/config-loader.js'
+import { StateCoordinator } from '../../core/state-coordinator.js'
+import { ContextManager } from '../../core/context-manager.js'
+import { GateRunner } from '../../core/gate-runner.js'
+import { logger } from '../../core/logger.js'
+import { DesignReviewGate } from '../../gates/design-review.gate.js'
+import { CodeStandardsGate } from '../../gates/code-standards.gate.js'
+import { TestCoverageGate } from '../../gates/test-coverage.gate.js'
+import { SecurityScanGate } from '../../gates/security-scan.gate.js'
+import type { GateBypass } from '../../types/agent.types.js'
+
+// ---------------------------------------------------------------------------
+// Valid gate names
+// ---------------------------------------------------------------------------
+
+const GATE_NAMES = ['design-review', 'code-standards', 'test-coverage', 'security-scan'] as const
+type GateName = typeof GATE_NAMES[number] | 'all'
+
+// ---------------------------------------------------------------------------
+// Shared: build a gate runner with all gates + active bypasses loaded
+// ---------------------------------------------------------------------------
+
+async function buildRunner(coordinator: StateCoordinator): Promise<GateRunner> {
+  await coordinator.load()
+  const runner = new GateRunner()
+  runner.register(new DesignReviewGate())
+  runner.register(new CodeStandardsGate())
+  runner.register(new TestCoverageGate())
+  runner.register(new SecurityScanGate())
+  runner.setBypasses(coordinator.getActiveBypasses())
+  return runner
+}
+
+// ---------------------------------------------------------------------------
+// Register
+// ---------------------------------------------------------------------------
+
+export function registerGateCommand(program: Command): void {
+  const gateCmd = program
+    .command('gate')
+    .description('Quality gate operations: run | skip | list-bypasses')
+
+  // ── gate run <name> ────────────────────────────────────────────────────────
+  gateCmd
+    .command('run <name>')
+    .description('Run a quality gate: design-review | code-standards | test-coverage | security-scan | all')
+    .action(async (name: string) => {
+      const gateName = name as GateName
+
+      if (gateName !== 'all' && !GATE_NAMES.includes(gateName as typeof GATE_NAMES[number])) {
+        logger.error(
+          `Unknown gate: "${name}". Valid gates: ${[...GATE_NAMES, 'all'].join(' | ')}`
+        )
+        process.exit(1)
+      }
+
+      const spinner = ora('Loading config…').start()
+
+      try {
+        const config = await loadConfig()
+        spinner.succeed('Config loaded')
+
+        spinner.start('Loading state…')
+        const projectRoot = process.cwd()
+        const coordinator = new StateCoordinator(projectRoot)
+        const contextManager = new ContextManager(coordinator)
+        const envelope = await contextManager.loadContext(config)
+        spinner.succeed('State loaded')
+
+        const runner = await buildRunner(coordinator)
+
+        let anyBlockingFailure = false
+
+        if (gateName === 'all') {
+          spinner.stop()
+          const results = await runner.runAll(envelope, config)
+          for (const result of results) {
+            if (!result.passed && result.blocking) anyBlockingFailure = true
+          }
+          if (anyBlockingFailure) {
+            logger.error('One or more blocking gates failed.')
+          } else {
+            logger.success('All gates passed.')
+          }
+        } else {
+          spinner.stop()
+          const result = await runner.run(gateName, envelope, config)
+          if (!result.passed && result.blocking) {
+            anyBlockingFailure = true
+            logger.error(`Gate "${gateName}" failed (blocking).`)
+          } else if (!result.passed) {
+            logger.warn(`Gate "${gateName}" failed (non-blocking).`)
+          } else {
+            logger.success(`Gate "${gateName}" passed.`)
+          }
+        }
+
+        if (anyBlockingFailure) process.exit(1)
+      } catch (err: unknown) {
+        spinner.fail('Gate run failed')
+        logger.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
+    })
+
+  // ── gate skip <name> ───────────────────────────────────────────────────────
+  gateCmd
+    .command('skip <name>')
+    .description('Bypass a gate with an audit trail recorded in .aaid/state.json')
+    .requiredOption('-r, --reason <reason>', 'Why this gate is being bypassed (required)')
+    .option('-e, --expires <date>', 'Bypass expiry date in YYYY-MM-DD format (omit = permanent)')
+    .action(async (name: string, opts: { reason: string; expires?: string }) => {
+      if (!GATE_NAMES.includes(name as typeof GATE_NAMES[number])) {
+        logger.error(`Unknown gate: "${name}". Valid gates: ${GATE_NAMES.join(' | ')}`)
+        process.exit(1)
+      }
+
+      // Validate expiry date format if provided
+      if (opts.expires) {
+        const dateRegex = /^\d{4}-\d{2}-\d{2}$/
+        if (!dateRegex.test(opts.expires) || isNaN(Date.parse(opts.expires))) {
+          logger.error('--expires must be a valid date in YYYY-MM-DD format')
+          process.exit(1)
+        }
+        if (new Date(opts.expires) <= new Date()) {
+          logger.error('--expires must be a future date')
+          process.exit(1)
+        }
+      }
+
+      const spinner = ora('Recording gate bypass…').start()
+
+      try {
+        const coordinator = new StateCoordinator(process.cwd())
+
+        const bypass: GateBypass = {
+          gate:       name,
+          reason:     opts.reason,
+          bypassedAt: new Date().toISOString(),
+          ...(opts.expires ? { expiresAt: opts.expires } : {}),
+        }
+
+        await coordinator.addBypass(bypass)
+        spinner.succeed(`Gate bypass recorded`)
+
+        process.stdout.write('\n')
+        process.stdout.write(chalk.yellow(`  ⚠  Gate "${name}" is now bypassed\n`))
+        process.stdout.write(chalk.dim(`     Reason:    ${opts.reason}\n`))
+        process.stdout.write(chalk.dim(`     Bypassed:  ${new Date(bypass.bypassedAt).toLocaleString()}\n`))
+        if (opts.expires) {
+          process.stdout.write(chalk.dim(`     Expires:   ${opts.expires}\n`))
+        } else {
+          process.stdout.write(chalk.dim(`     Expires:   never (no --expires given)\n`))
+        }
+        process.stdout.write('\n')
+        process.stdout.write(chalk.dim('  Bypass is visible in `aaidlc status` and recorded in .aaid/state.json\n\n'))
+      } catch (err: unknown) {
+        spinner.fail('Failed to record bypass')
+        logger.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
+    })
+
+  // ── gate list-bypasses ─────────────────────────────────────────────────────
+  gateCmd
+    .command('list-bypasses')
+    .description('List all gate bypasses (active and expired)')
+    .action(async () => {
+      try {
+        const coordinator = new StateCoordinator(process.cwd())
+        const state = await coordinator.load()
+        const bypasses = state.gate_bypasses
+
+        if (bypasses.length === 0) {
+          process.stdout.write(chalk.dim('\n  No gate bypasses recorded.\n\n'))
+          return
+        }
+
+        const now = new Date()
+        process.stdout.write('\n')
+        process.stdout.write(chalk.bold.white('  GATE BYPASSES\n'))
+        process.stdout.write(chalk.dim('  ' + '─'.repeat(60) + '\n'))
+
+        for (const b of bypasses) {
+          const isActive = !b.expiresAt || new Date(b.expiresAt) > now
+          const statusLabel = isActive
+            ? chalk.yellow('ACTIVE')
+            : chalk.dim('EXPIRED')
+
+          process.stdout.write(`\n  ${statusLabel}  ${chalk.bold(b.gate)}\n`)
+          process.stdout.write(chalk.dim(`    Reason:    ${b.reason}\n`))
+          process.stdout.write(chalk.dim(`    Bypassed:  ${new Date(b.bypassedAt).toLocaleString()}\n`))
+          process.stdout.write(chalk.dim(`    Expires:   ${b.expiresAt ?? 'never'}\n`))
+        }
+
+        process.stdout.write('\n')
+      } catch (err: unknown) {
+        logger.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
+    })
+}

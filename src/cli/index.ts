@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander'
+import { registerInitCommand } from './commands/init.js'
+import { registerRunCommand } from './commands/run.js'
+import { registerGateCommand } from './commands/gate.js'
+import { registerSkillCommand } from './commands/skill.js'
+import { registerStatusCommand } from './commands/status.js'
+import { registerSprintCommand } from './commands/sprint.js'
+import { registerMigrateCommand } from './commands/migrate.js'
+
+const program = new Command()
+
+program
+  .name('aaidlc')
+  .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
+  .version('0.1.0')
+
+registerInitCommand(program)
+registerRunCommand(program)
+registerGateCommand(program)
+registerSkillCommand(program)
+registerStatusCommand(program)
+registerSprintCommand(program)
+registerMigrateCommand(program)
+
+program.parseAsync(process.argv).catch(err => {
+  console.error(err instanceof Error ? err.message : String(err))
+  process.exit(1)
+})

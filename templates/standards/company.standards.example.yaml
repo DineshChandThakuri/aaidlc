@@ -1,0 +1,28 @@
+# Company Standards Override
+# Place this file at .aaid/standards/company.standards.yaml and reference it in aaid.config.yaml
+# under standards.rules: [company.standards]
+
+stack: typescript
+
+rules:
+  naming:
+    services: "PascalCase with Service suffix (e.g. PaymentService)"
+    repositories: "PascalCase with Repository suffix (e.g. UserRepository)"
+    controllers: "PascalCase with Controller suffix"
+    dtos: "PascalCase with Dto suffix (e.g. CreateUserDto)"
+
+  banned:
+    - pattern: "console.log"
+      reason: "Use the project logger (src/core/logger.ts)"
+    - pattern: "moment("
+      reason: "Use date-fns or dayjs — moment is deprecated"
+
+  required:
+    - "All API responses wrapped in ApiResponse<T> type"
+    - "All database entities extend BaseEntity"
+    - "All service methods log entry and exit at debug level"
+
+  complexity:
+    max_cyclomatic: 8      # stricter than default
+    max_function_lines: 40
+    max_file_lines: 250

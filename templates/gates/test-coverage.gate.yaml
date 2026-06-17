@@ -1,0 +1,8 @@
+# Test Coverage Gate Override
+# Place at .aaid/gates/test-coverage.gate.yaml to override defaults
+
+enabled: true
+blocking: true
+minimum_coverage: 85       # stricter than default 80%
+require_unit_tests: true
+require_integration_tests: true

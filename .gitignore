@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.aaid/
+*.js.map
+coverage/
+.env
+.env.local
