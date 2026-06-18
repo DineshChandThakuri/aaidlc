@@ -1141,6 +1141,69 @@ If a developer needs to extend or change this code, what should they know first?
 A concise bullet summary (5–8 points) a developer can scan next time they touch this code — the most important things to remember.`
 }
 
+function helpCommand(_opts: CommandGeneratorOptions): string {
+  return `Display the full list of available /aaid-* slash commands with descriptions, recommended order, and CLI equivalents.
+
+## aaidlc — Available Slash Commands
+
+| Command | When to use | What it produces |
+|---|---|---|
+| \`/aaid-help\` | Any time you need a command reference | This help table |
+| \`/aaid-migrate\` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all planning artifacts | \`requirements.md\`, \`architecture.md\`, \`backlog.md\` |
+| \`/aaid-requirements\` | New project — interview-driven product requirements | \`artifacts/planning/requirements.md\` |
+| \`/aaid-brd\` | Formal Business Requirements Document — stakeholders, objectives, scope, risks | \`artifacts/planning/brd.md\` |
+| \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional requirements | \`artifacts/planning/prd.md\` |
+| \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and story point estimates | \`artifacts/planning/backlog.md\` |
+| \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities | \`artifacts/planning/competitor-analysis.md\` |
+| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases | \`artifacts/planning/gtm.md\` |
+| \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | \`artifacts/planning/architecture.md\` |
+| \`/aaid-write-story\` | Write a single user story card with acceptance criteria | \`artifacts/tracking/stories/[ID].md\` |
+| \`/aaid-dev-story\` | Implement a story — source file + test file + implementation record | Saved to your source paths |
+| \`/aaid-generate-tests\` | Generate a complete test suite for an existing source file | Saved to test path |
+| \`/aaid-review-code\` | PR-style code review — inline comments, quality scores, final verdict | \`artifacts/implementation/[date]/code-review.md\` |
+| \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | \`artifacts/planning/threat-model.md\` |
+| \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING guide | Multiple files |
+| \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example | Infrastructure files |
+| \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour | \`artifacts/implementation/[date]/debug-report.md\` |
+| \`/aaid-explain-code\` | Step-by-step walkthrough of any code section — no file saved | Chat response only |
+
+## Recommended Starting Flow
+
+**New project:**
+\`\`\`
+/aaid-requirements → /aaid-architecture → /aaid-backlog → /aaid-dev-story (per story)
+\`\`\`
+
+**Existing / legacy project:**
+\`\`\`
+/aaid-migrate → /aaid-dev-story (new features) → /aaid-threat-model (security review)
+\`\`\`
+
+**Quality checks:**
+\`\`\`
+/aaid-review-code → /aaid-threat-model → /aaid-generate-tests
+\`\`\`
+
+## CLI Commands (terminal)
+
+Install: \`npm install -g aaidlc\` — then use the \`aaid\` command. Or use \`npx aaidlc\` without installing.
+
+\`\`\`bash
+aaid init                            # Scaffold aaidlc in your project
+aaid status                          # Project health dashboard
+aaid gate run all                    # Run all quality gates
+aaid gate skip design-review -r "spike" --expires 2026-08-01
+aaid gate list-bypasses              # Show active / expired gate bypasses
+aaid run pm --task requirements      # PM agent
+aaid run architect                   # Architect agent
+aaid run dev --story E-01-01         # Dev agent
+aaid sprint plan                     # Create a sprint from backlog
+aaid migrate                         # CLI brownfield onboarding
+\`\`\`
+
+> **Tip:** Type \`/aaid-\` in Claude Code chat to see all commands as autocomplete suggestions. If they don't appear, press \`Ctrl+Shift+P → Developer: Reload Window\`.`
+}
+
 function migrateCommand(opts: CommandGeneratorOptions): string {
   return `You are a Senior Software Architect and Principal Product Manager helping onboard an existing codebase into aaidlc. You have full access to the filesystem through your tools.
 
@@ -1225,13 +1288,14 @@ After saving all three files, confirm with:
 
 Then suggest the next steps:
 1. Review and refine the generated artifacts (AI inference is a starting point)
-2. Run \`aaidlc gate run all\` (CLI) to check current code quality
-3. Create your first sprint from the backlog with \`aaidlc sprint create\``
+2. Run \`aaid gate run all\` (CLI) to check current code quality
+3. Create your first sprint from the backlog with \`aaid sprint create\``
 }
 
 // ─── Generator ───────────────────────────────────────────────────────────────
 
 const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) => string }> = [
+  { name: 'aaid-help',                template: helpCommand },
   { name: 'aaid-requirements',        template: requirementsCommand },
   { name: 'aaid-brd',                 template: brdCommand },
   { name: 'aaid-prd',                 template: prdCommand },

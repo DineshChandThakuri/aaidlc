@@ -246,9 +246,9 @@ export function registerMigrateCommand(program: Command): void {
         }
         process.stdout.write('\nNext steps:\n')
         process.stdout.write('  1. Review and edit the generated artifacts — AI inference is a starting point\n')
-        process.stdout.write('  2. Run `aaidlc status` to see your project health\n')
-        process.stdout.write('  3. Run `aaidlc gate run all` to check code quality\n')
-        process.stdout.write('  4. Start a sprint with `aaidlc sprint create`\n\n')
+        process.stdout.write('  2. Run `aaid status` to see your project health\n')
+        process.stdout.write('  3. Run `aaid gate run all` to check code quality\n')
+        process.stdout.write('  4. Start a sprint with `aaid sprint create`\n\n')
       } catch (err: unknown) {
         spinner.fail('Migration failed')
         logger.error(err instanceof Error ? err.message : String(err))

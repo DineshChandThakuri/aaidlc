@@ -12,9 +12,9 @@ import { registerMigrateCommand } from './commands/migrate.js'
 const program = new Command()
 
 program
-  .name('aaidlc')
+  .name('aaid')
   .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
-  .version('0.1.0')
+  .version('0.2.0')
 
 registerInitCommand(program)
 registerRunCommand(program)

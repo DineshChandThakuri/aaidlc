@@ -156,7 +156,7 @@ export function registerGateCommand(program: Command): void {
           process.stdout.write(chalk.dim(`     Expires:   never (no --expires given)\n`))
         }
         process.stdout.write('\n')
-        process.stdout.write(chalk.dim('  Bypass is visible in `aaidlc status` and recorded in .aaid/state.json\n\n'))
+        process.stdout.write(chalk.dim('  Bypass is visible in `aaid status` and recorded in .aaid/state.json\n\n'))
       } catch (err: unknown) {
         spinner.fail('Failed to record bypass')
         logger.error(err instanceof Error ? err.message : String(err))

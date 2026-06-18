@@ -37,7 +37,7 @@ Unlike general-purpose AI chat, aaidlc uses **specialized agents** for each SDLC
 Your project
      │
      ▼
-aaidlc init
+aaid init
      │
      ▼
 ┌─────────────────────────────────────────────────────────────────┐
@@ -95,7 +95,7 @@ npx aaidlc init
 npm install -g aaidlc
 ```
 
-> **Windows note:** If you get `aaidlc is not recognized` after global install, your npm global bin folder is not in PATH. Use `npx aaidlc` instead — it works without any PATH configuration.
+> **Windows note:** If you get `aaid is not recognized` after global install, your npm global bin folder is not in PATH. Use `npx aaidlc` instead — it works without any PATH configuration.
 
 ---
 
@@ -140,19 +140,19 @@ aaidlc works in two distinct modes. You can use either or mix them on the same p
 
 ### Mode A — CLI Mode
 
-Runs agents programmatically via the terminal. Requires an API key for your chosen AI provider. Each `aaidlc run` command invokes an AI agent, writes the output to `artifacts/`, updates state, and triggers the relevant quality gates.
+Runs agents programmatically via the terminal. Requires an API key for your chosen AI provider. Each `aaid run` command invokes an AI agent, writes the output to `artifacts/`, updates state, and triggers the relevant quality gates.
 
 ```bash
-aaidlc run pm --task requirements
-aaidlc run architect
-aaidlc run dev --story E-01-01
+aaid run pm --task requirements
+aaid run architect
+aaid run dev --story E-01-01
 ```
 
 Best for: automated pipelines, CI/CD integration, batch processing of multiple stories.
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. No API key needed — works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app. After `aaidlc init`, 17 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. No API key needed — works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app. After `npx aaidlc init`, 18 slash commands appear in your Claude Code chat.
 
 ```
 /aaid-requirements
@@ -168,7 +168,7 @@ Best for: interactive work, single-developer projects, users who prefer conversa
 
 ## Supported AI Providers
 
-aaidlc works with any of the following providers. Select your provider during `aaidlc init`.
+aaidlc works with any of the following providers. Select your provider during `aaid init`.
 
 | Provider | Models | API Key Variable | Notes |
 |---|---|---|---|
@@ -186,7 +186,7 @@ aaidlc works with any of the following providers. Select your provider during `a
 # Install Ollama from https://ollama.com
 ollama pull llama3.2
 
-# During aaidlc init, select:
+# During aaid init, select:
 # > AI provider: OpenAI-compatible (Ollama, Groq, Mistral, Together...)
 # > Model name: llama3.2
 # > API base URL: http://localhost:11434/v1   (default)
@@ -197,7 +197,7 @@ ollama pull llama3.2
 
 ## Project Structure
 
-Running `aaidlc init` creates the following in your project root:
+Running `aaid init` creates the following in your project root:
 
 ```
 your-project/
@@ -208,7 +208,8 @@ your-project/
 │   └── state.json                 ← Phase & sprint state tracker (gitignored)
 │
 ├── .claude/
-│   └── commands/                  ← Claude Code slash commands (17 files)
+│   └── commands/                  ← Claude Code slash commands (18 files)
+│       ├── aaid-help.md
 │       ├── aaid-requirements.md
 │       ├── aaid-brd.md
 │       ├── aaid-prd.md
@@ -275,8 +276,8 @@ your-project/
 ### Phase 1 — Discovery (optional)
 
 ```bash
-aaidlc run pm --task competitor-analysis --product "Your product"
-aaidlc run pm --task gtm
+aaid run pm --task competitor-analysis --product "Your product"
+aaid run pm --task gtm
 ```
 
 Generates market research and go-to-market strategy. Optional phases — skip for internal tools or existing products.
@@ -284,10 +285,10 @@ Generates market research and go-to-market strategy. Optional phases — skip fo
 ### Phase 2 — Planning
 
 ```bash
-aaidlc run pm --task requirements --product "Your product description"
-aaidlc run pm --task brd
-aaidlc run pm --task prd
-aaidlc run pm --task backlog
+aaid run pm --task requirements --product "Your product description"
+aaid run pm --task brd
+aaid run pm --task prd
+aaid run pm --task backlog
 ```
 
 Each task reads all prior outputs automatically. The backlog agent produces a full sprint-ready backlog with epics, stories, acceptance criteria, and story point estimates.
@@ -295,7 +296,7 @@ Each task reads all prior outputs automatically. The backlog agent produces a fu
 ### Phase 3 — Architecture
 
 ```bash
-aaidlc run architect
+aaid run architect
 ```
 
 Reads requirements, BRD, and PRD. Produces the architecture document and Architecture Decision Records. Triggers the **design-review gate** — blocks if ADRs are missing, patterns undocumented, or no API contracts defined.
@@ -304,7 +305,7 @@ Reads requirements, BRD, and PRD. Produces the architecture document and Archite
 
 ```bash
 # Implement a specific story
-aaidlc run dev --story E-01-01
+aaid run dev --story E-01-01
 
 # Or use chat mode for interactive implementation
 # → /aaid-dev-story in Claude Code
@@ -315,9 +316,9 @@ The dev agent reads the story, the full architecture, and all prior context. It 
 ### Phase 5 — Review & Quality
 
 ```bash
-aaidlc run qa
-aaidlc run security
-aaidlc run reviewer
+aaid run qa
+aaid run security
+aaid run reviewer
 ```
 
 Each agent produces a structured report. The reviewer agent checks against your project's specific standards and prior architectural decisions.
@@ -325,8 +326,8 @@ Each agent produces a structured report. The reviewer agent checks against your 
 ### Phase 6 — Shipping
 
 ```bash
-aaidlc run docs
-aaidlc run devops
+aaid run docs
+aaid run devops
 ```
 
 Docs agent generates README updates, API documentation, and changelogs. DevOps agent generates CI/CD workflows, Dockerfiles, and environment configuration.
@@ -338,60 +339,60 @@ Docs agent generates README updates, API documentation, and changelogs. DevOps a
 ### Project commands
 
 ```bash
-aaidlc init                          # Scaffold aaidlc in your project
-aaidlc status                        # Full project status dashboard
+aaid init                          # Scaffold aaidlc in your project
+aaid status                        # Full project status dashboard
 ```
 
 ### Agent commands
 
 ```bash
 # PM agent — planning tasks
-aaidlc run pm --task requirements
-aaidlc run pm --task brd
-aaidlc run pm --task prd
-aaidlc run pm --task backlog
-aaidlc run pm --task competitor-analysis --product "product name"
-aaidlc run pm --task gtm
+aaid run pm --task requirements
+aaid run pm --task brd
+aaid run pm --task prd
+aaid run pm --task backlog
+aaid run pm --task competitor-analysis --product "product name"
+aaid run pm --task gtm
 
 # Other agents
-aaidlc run architect
-aaidlc run dev --story E-01-01
-aaidlc run qa
-aaidlc run security
-aaidlc run reviewer
-aaidlc run docs
-aaidlc run devops
+aaid run architect
+aaid run dev --story E-01-01
+aaid run qa
+aaid run security
+aaid run reviewer
+aaid run docs
+aaid run devops
 ```
 
 ### Gate commands
 
 ```bash
-aaidlc gate run design-review        # Run design review gate only
-aaidlc gate run code-standards       # Run code standards gate only
-aaidlc gate run test-coverage        # Run test coverage gate only
-aaidlc gate run security-scan        # Run security scan gate only
-aaidlc gate run all                  # Run all gates
+aaid gate run design-review        # Run design review gate only
+aaid gate run code-standards       # Run code standards gate only
+aaid gate run test-coverage        # Run test coverage gate only
+aaid gate run security-scan        # Run security scan gate only
+aaid gate run all                  # Run all gates
 
-aaidlc gate skip design-review --reason "spike, no ADR needed" --expires 2026-08-01
-aaidlc gate list-bypasses            # Show all active and expired bypasses
+aaid gate skip design-review --reason "spike, no ADR needed" --expires 2026-08-01
+aaid gate list-bypasses            # Show all active and expired bypasses
 ```
 
 ### Sprint commands
 
 ```bash
-aaidlc sprint plan                   # Propose sprint from backlog
-aaidlc sprint status                 # View sprint board
-aaidlc sprint progress               # Coverage % by epic and sprint
-aaidlc sprint complete               # Close sprint, handle incomplete stories
-aaidlc sprint defer E-01-02 "reason" # Defer a story with a reason
+aaid sprint plan                   # Propose sprint from backlog
+aaid sprint status                 # View sprint board
+aaid sprint progress               # Coverage % by epic and sprint
+aaid sprint complete               # Close sprint, handle incomplete stories
+aaid sprint defer E-01-02 "reason" # Defer a story with a reason
 ```
 
 ### Story commands
 
 ```bash
-aaidlc story start E-01-01           # Mark story in progress
-aaidlc story done E-01-01            # Mark story complete
-aaidlc story block E-01-01 "reason"  # Mark story blocked
+aaid story start E-01-01           # Mark story in progress
+aaid story done E-01-01            # Mark story complete
+aaid story block E-01-01 "reason"  # Mark story blocked
 ```
 
 ### Skill commands
@@ -399,31 +400,32 @@ aaidlc story block E-01-01 "reason"  # Mark story blocked
 Skills are portable AI prompts that work without a config file. Use them standalone or paste the output into any AI chat.
 
 ```bash
-aaidlc skill list                                    # List all skills
-aaidlc skill write-story "user login with OAuth"    # Generate a story
-aaidlc skill design-architecture "payment service"  # Architecture prompt
-aaidlc skill generate-tests src/payments.ts         # Test generation
-aaidlc skill review-code src/                       # Code review
-aaidlc skill threat-model                           # Security threat model
-aaidlc skill generate-docs "UserService"            # Documentation
-aaidlc skill competitor-analysis "product name"     # Market research
-aaidlc skill gtm "product name"                     # GTM strategy
+aaid skill list                                    # List all skills
+aaid skill write-story "user login with OAuth"    # Generate a story
+aaid skill design-architecture "payment service"  # Architecture prompt
+aaid skill generate-tests src/payments.ts         # Test generation
+aaid skill review-code src/                       # Code review
+aaid skill threat-model                           # Security threat model
+aaid skill generate-docs "UserService"            # Documentation
+aaid skill competitor-analysis "product name"     # Market research
+aaid skill gtm "product name"                     # GTM strategy
 ```
 
 ---
 
 ## Chat Mode — Slash Commands
 
-After `npx aaidlc init`, 17 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
+After `npx aaidlc init`, 18 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
 
 **No API key required** — chat mode works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app.
 
-> **Commands not showing up?** Claude Code does not pick up new command files automatically. After running `aaidlc init`, press `Ctrl+Shift+P` → **Developer: Reload Window** and the commands will appear.
+> **Commands not showing up?** Claude Code does not pick up new command files automatically. After running `npx aaidlc init`, press `Ctrl+Shift+P` → **Developer: Reload Window** and the commands will appear.
 
 ### All commands
 
 | Command | When to use | What it produces |
 |---|---|---|
+| `/aaid-help` | Any time you need a quick command reference | Full command list with descriptions and recommended flow |
 | `/aaid-migrate` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all three planning artifacts | `requirements.md`, `architecture.md`, `backlog.md` |
 | `/aaid-requirements` | New project — interview-driven product requirements | `artifacts/planning/requirements.md` |
 | `/aaid-brd` | Business Requirements Document — stakeholders, objectives, scope, risks | `artifacts/planning/brd.md` |
@@ -458,7 +460,7 @@ Then it generates the source file, test file, and implementation record — and 
 
 ## Configuration Reference
 
-`aaid.config.yaml` is created in your project root by `aaidlc init`. Every option is shown below with its default value.
+`aaid.config.yaml` is created in your project root by `aaid init`. Every option is shown below with its default value.
 
 ```yaml
 project:
@@ -666,7 +668,7 @@ After reload, type `/aaid-` in the Claude Code chat panel and the commands will 
 
 ---
 
-### `aaidlc` command not found after global install (Windows)
+### `aaid` command not found after global install (Windows)
 
 npm's global bin folder is not in your PATH. Use `npx` instead — it requires no PATH configuration:
 
@@ -685,7 +687,7 @@ Or fix PATH permanently by running this in PowerShell and restarting the termina
 
 ### `No aaid.config.yaml found`
 
-You are running an `aaidlc` command outside a project that has been initialised. Run `aaidlc init` first, or `cd` into your project directory.
+You are running an `aaid` command outside a project that has been initialised. Run `aaid init` first, or `cd` into your project directory.
 
 ### `Missing API key. Set the ANTHROPIC_API_KEY environment variable`
 
@@ -732,7 +734,7 @@ Then verify the model is pulled: `ollama list`
 If `.aaid/state.json` is corrupted or deleted, reset it:
 
 ```bash
-aaidlc init --reset-state
+aaid init --reset-state
 ```
 
 This reinitialises the state file without touching your artifacts or config.
