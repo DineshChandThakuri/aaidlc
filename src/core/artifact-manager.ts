@@ -18,13 +18,14 @@ export class ArtifactManager {
   private artifactsRoot: string
 
   constructor(projectRoot: string) {
-    this.artifactsRoot = path.join(projectRoot, 'artifacts')
+    this.artifactsRoot = path.join(projectRoot, 'aaid_artifacts')
   }
 
   async ensureStructure(): Promise<void> {
     await fs.ensureDir(path.join(this.artifactsRoot, 'planning', 'adrs'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'implementation'))
-    await fs.ensureDir(path.join(this.artifactsRoot, 'tracking'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'tracking', 'stories'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'docs'))
     await fs.ensureFile(path.join(this.artifactsRoot, 'planning', '.gitkeep'))
     await fs.ensureFile(path.join(this.artifactsRoot, 'implementation', '.gitkeep'))
   }

@@ -95,7 +95,7 @@ Derive this from the architecture agent's API contract sketch.
 
 ### 2. API Reference (Detailed)
 
-Produce a detailed API reference document (\`docs/api-reference.md\`) derived from the architecture and development artefacts.
+Produce a detailed API reference document (\`aaid_artifacts/docs/api-reference.md\`) derived from the architecture and development artefacts.
 
 For every endpoint, produce a full reference entry:
 
@@ -258,7 +258,7 @@ Produce a complete \`CONTRIBUTING.md\` that covers:
 \`\`\`
 
 ## API reference
-**Path:** \`docs/api-reference.md\`
+**Path:** \`aaid_artifacts/docs/api-reference.md\`
 \`\`\`markdown
 (full API reference)
 \`\`\`

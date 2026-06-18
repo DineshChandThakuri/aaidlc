@@ -14,7 +14,7 @@ const program = new Command()
 program
   .name('aaid')
   .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
-  .version('0.2.0')
+  .version('0.3.0')
 
 registerInitCommand(program)
 registerRunCommand(program)

@@ -43,9 +43,9 @@ function saveToDatedLog(filenameHint: string): string {
 ## Step 3 — Save
 
 Determine today's date in YYYY-MM-DD format and write the output to:
-**\`artifacts/implementation/[today]/${filenameHint}.md\`**
+**\`aaid_artifacts/implementation/[today]/${filenameHint}.md\`**
 
-After saving, confirm with one line: \`✓ Saved → artifacts/implementation/[date]/${filenameHint}.md\``
+After saving, confirm with one line: \`✓ Saved → aaid_artifacts/implementation/[date]/${filenameHint}.md\``
 }
 
 // ─── Templates ────────────────────────────────────────────────────────────────
@@ -106,7 +106,7 @@ Produce the following sections in order using the exact heading names shown.
 Group by category using NFR-XX numbering: Performance, Scalability, Security, Availability, Maintainability, Usability, Internationalisation. Replace vague qualifiers ("fast", "easy") with measurable definitions.
 
 ### Open Questions
-OQ-XX: [Question] — *Owner: [role]* — *Deadline: [sprint or date]*${saveToFile('artifacts/planning/requirements.md')}
+OQ-XX: [Question] — *Owner: [role]* — *Deadline: [sprint or date]*${saveToFile('aaid_artifacts/planning/requirements.md')}
 `
 }
 
@@ -172,7 +172,7 @@ Minimum 15 requirements covering functional capabilities, data management, integ
 
 ### Risks and Mitigations
 6–10 business-level risks. For each:
-- **BR-R-XX**: Description — Probability: H/M/L — Business Impact: H/M/L — Mitigation — Escalation Trigger${saveToFile('artifacts/planning/brd.md')}
+- **BR-R-XX**: Description — Probability: H/M/L — Business Impact: H/M/L — Mitigation — Escalation Trigger${saveToFile('aaid_artifacts/planning/brd.md')}
 `
 }
 
@@ -230,7 +230,7 @@ Conclude with: is this a race-to-bottom, value-based, or fragmented pricing mark
 
 ### Recommended Positioning Statement
 Geoffrey Moore template: *For [customer] who [problem], [product] is a [category] that [key benefit]. Unlike [alternative], [product] [differentiator].*
-Follow with a 50–80 word pitch-ready narrative.${saveToFile('artifacts/planning/competitor-analysis.md')}
+Follow with a 50–80 word pitch-ready narrative.${saveToFile('aaid_artifacts/planning/competitor-analysis.md')}
 `
 }
 
@@ -295,7 +295,7 @@ Phase 3 (Growth & Scale): expansion motion, international sequence, partnership 
 4–6 KPIs per phase: metric name, definition, target value, measurement frequency.
 
 ### Risk Register
-6–10 GTM risks. Per risk: ID (R-XX), description, probability (H/M/L), impact (H/M/L), mitigation, contingency. Must include ≥1 competitive risk and ≥1 execution risk.${saveToFile('artifacts/planning/gtm.md')}
+6–10 GTM risks. Per risk: ID (R-XX), description, probability (H/M/L), impact (H/M/L), mitigation, contingency. Must include ≥1 competitive risk and ≥1 execution risk.${saveToFile('aaid_artifacts/planning/gtm.md')}
 `
 }
 
@@ -368,7 +368,7 @@ Every entity: name, business purpose, key fields (name/type/constraints/indexes)
 \`\`\`mermaid
 erDiagram
   %% ER diagram of all entities and relationships
-\`\`\`${saveToFile('artifacts/planning/architecture.md')}
+\`\`\`${saveToFile('aaid_artifacts/planning/architecture.md')}
 `
 }
 
@@ -434,8 +434,8 @@ List anything that needs clarification before development can start. Format: OQ-
 
 ## Step 3 — Save
 
-Determine the story ID from the output above and write the story to **\`artifacts/tracking/stories/[STORY-ID].md\`**.
-After saving, confirm with: \`✓ Saved → artifacts/tracking/stories/[STORY-ID].md\``
+Determine the story ID from the output above and write the story to **\`aaid_artifacts/tracking/stories/[STORY-ID].md\`**.
+After saving, confirm with: \`✓ Saved → aaid_artifacts/tracking/stories/[STORY-ID].md\``
 }
 
 function generateTestsCommand(opts: CommandGeneratorOptions): string {
@@ -625,62 +625,116 @@ Evaluate: is authentication centralised? Are authz checks at the service layer (
 | ID | Category | Description | Severity | Remediation |
 
 ### Remediation Priority
-Ordered list highest→lowest urgency with estimated effort (Small/Medium/Large).${saveToFile('artifacts/planning/threat-model.md')}
+Ordered list highest→lowest urgency with estimated effort (Small/Medium/Large).${saveToFile('aaid_artifacts/planning/threat-model.md')}
 `
 }
 
 function generateDocsCommand(opts: CommandGeneratorOptions): string {
-  return `You are a Technical Writer producing documentation for the project **${opts.projectName}** (stack: ${opts.stack}).
+  return `You are a Technical Writer and Senior ${opts.stack} Engineer producing documentation for the project **${opts.projectName}** (stack: ${opts.stack}).
 
 You write documentation that a developer unfamiliar with this codebase can use to get productive in under 30 minutes. No filler text, no placeholder sections, no "coming soon" notices.
 
 ---
 
-## Step 1 — Interview
+## Step 1 — Choose what to document
 
-Ask these questions **one at a time** before generating any documentation.
+Present this menu and wait for the user's answer before asking anything else:
 
-1. What should I document? (whole project README, a specific module, an API, a contributing guide — or all of them)
-2. Who is the primary audience? (new engineers joining the team, external API consumers, open-source contributors, end users)
-3. Paste the code, architecture overview, or API contracts I should base the docs on.
-4. What is the local development setup? (how to install, configure, and run the project)
-5. Are there environment variables or configuration files a new developer needs to know about?
-6. Are there any existing docs to update rather than create from scratch?
+\`\`\`
+What should I document? (pick one or more letters, or G for all)
 
-Once all answers are collected, say "Got it — generating documentation now." and produce the sections below that are relevant to your request.
+A — Full project README                      → README.md
+B — API reference                            → aaid_artifacts/docs/api-reference.md
+C — CHANGELOG                                → CHANGELOG.md
+D — Contributing guide                       → CONTRIBUTING.md
+E — High-level project overview              → aaid_artifacts/planning/project-overview.md
+F — Component / module deep-dive             → aaid_artifacts/planning/components/[name].md
+G — All of the above
+\`\`\`
+
+Once the user answers, ask only the follow-up questions relevant to their selection — **one at a time**:
+
+- **If A, B, C, D, or G selected:**
+  1. Who is the primary audience? (new engineers, external API consumers, open-source contributors, end users)
+  2. What is the local development setup? (how to install, configure, and run the project)
+  3. Are there environment variables or configuration files a new developer needs to know about?
+  4. Are there any existing docs to update rather than create from scratch?
+
+- **If E selected (project overview):**
+  1. Read \`aaid_artifacts/planning/architecture.md\` and \`aaid_artifacts/planning/requirements.md\` if they exist. Also scan the \`src/\` or \`app/\` directory to 2 levels deep.
+  2. Ask: "What is the hardest thing to understand about this codebase for a new engineer?"
+  3. Ask: "Are there any non-obvious design decisions or constraints I should explain?"
+
+- **If F selected (component deep-dive):**
+  1. Ask: "Which component, module, or service should I document? Provide the file path or folder name."
+  2. Read the source files for that component using your file tools.
+  3. Ask: "Are there any gotchas, known edge cases, or non-obvious behaviours I should highlight?"
+
+Once all follow-up answers are collected, say "Got it — generating documentation now." and produce the relevant sections below.
 
 ---
 
-## Step 2 — Output (produce the sections requested)
+## Step 2 — Output
 
-### README.md
+Produce only the sections matching the user's selection.
+
+### A — README.md
 **Path:** \`README.md\`
 
 Include: project name + one-sentence description + badges, table of contents, overview (2–3 paragraphs), prerequisites with exact minimum versions, installation (step-by-step copy-paste commands), quick start (runnable in <5 minutes), configuration (every environment variable), API reference summary, architecture overview with Mermaid diagram if available, running tests, contributing link.
 
-### API Reference
-**Path:** \`docs/api-reference.md\`
+### B — API Reference
+**Path:** \`aaid_artifacts/docs/api-reference.md\`
 
 Per endpoint: \`METHOD /path\` — summary — auth requirement — request schema (params + body) — response schema (success + error codes) — curl example.
 
-### CHANGELOG
+### C — CHANGELOG
 **Path:** \`CHANGELOG.md\`
 
 Keep a Changelog format. Categorise: Added, Changed, Deprecated, Removed, Fixed, Security. Each item = one concrete change, not a vague category.
 
-### Inline Docstrings / JSDoc
-For every exported function: summary line, @param per parameter (type + description), @returns, @throws, @example. Produce annotated signatures — do not reproduce the full function body.
-
-### Contributing Guide
+### D — Contributing Guide
 **Path:** \`CONTRIBUTING.md\`
 
-Cover: code of conduct reference, development setup, branch strategy (main/feat/fix/release), conventional commits format, PR process (fork → implement → CI → PR description → approval → squash merge), testing requirements, code style enforcement.${saveToFiles([
-  { label: 'Project README', path: 'README.md' },
-  { label: 'Detailed API reference', path: 'docs/api-reference.md' },
-  { label: 'Changelog', path: 'CHANGELOG.md' },
-  { label: 'Contributing guide', path: 'CONTRIBUTING.md' },
-])}
-`
+Cover: code of conduct reference, development setup, branch strategy (main/feat/fix/release), conventional commits format, PR process (fork → implement → CI → PR description → approval → squash merge), testing requirements, code style enforcement.
+
+### E — High-Level Project Overview
+**Path:** \`aaid_artifacts/planning/project-overview.md\`
+
+This is the internal "how does this actually work" document — not marketing copy, not an API reference. Write it for an engineer joining the team on day one.
+
+Sections to include:
+1. **What this system does** — 3–5 plain-English sentences. What problem it solves, who uses it, what it does NOT do.
+2. **Key design decisions** — for each major architectural or technology choice, explain WHAT was chosen and WHY. Reference ADRs if they exist in \`aaid_artifacts/planning/adrs/\`.
+3. **How the pieces connect** — a Mermaid diagram showing the main layers/modules and data flow between them. Follow with a prose walkthrough of the diagram.
+4. **Module / layer guide** — for each major directory or package: one sentence on its single responsibility, what goes in it, what doesn't.
+5. **Critical paths** — the 2–3 most important request flows through the system (e.g. "user submits a form → what happens step by step"). Numbered steps, file and function references where possible.
+6. **Non-obvious things** — a bulleted list of gotchas, constraints, and things that would surprise a new engineer. At least 5 items. Be specific — "the session token is stored in X not Y because Z" beats "authentication is complex".
+7. **Onboarding checklist** — ordered list of things a new engineer should do/read in their first week to get productive.
+
+### F — Component / Module Deep-Dive
+**Path:** \`aaid_artifacts/planning/components/[component-name].md\`
+
+Replace \`[component-name]\` with the actual module/service name (kebab-case).
+
+Sections to include:
+1. **One-line summary** — what this component does in plain English.
+2. **Single responsibility** — one sentence. If you can't write it in one sentence, flag that the component may need splitting.
+3. **Public interface** — every exported function, class, or event. For each: signature, what it does, parameters, return value, throws/rejects on what conditions.
+4. **Data flows** — what data enters this component, how it's transformed, what leaves. Include a Mermaid flowchart if the logic is non-trivial.
+5. **Dependencies** — what this component depends on (imports, services, infrastructure). For each: why it's needed, what would break if it changed.
+6. **Consumers** — which other parts of the codebase call into this component and why.
+7. **Edge cases and gotchas** — at least 3 specific non-obvious behaviours, failure modes, or constraints a developer must know before modifying this component.
+8. **How to extend it safely** — what invariants must be preserved, what would break if changed naively, recommended patterns for adding new functionality.
+9. **Test coverage** — where the tests live, what's covered, what's known to be untested and why.
+
+---
+
+## Step 3 — Save
+
+Write each generated document to its path using your file tools. Create \`aaid_artifacts/planning/components/\` if it doesn't exist.
+
+After saving all files, confirm with: \`✓ Saved [N] file(s)\` and list each path.`
 }
 
 function devStoryCommand(opts: CommandGeneratorOptions): string {
@@ -756,7 +810,7 @@ Every unchecked AC will be flagged as a gap. If an AC truly cannot be satisfied 
 Write all generated files using your file tools:
 - The **source file** to the path decided during the interview
 - The **test file** to its corresponding test path
-- A **story implementation record** to \`artifacts/implementation/[today]/[STORY-ID]-impl.md\` containing the implementation notes and AC status
+- A **story implementation record** to \`aaid_artifacts/implementation/[today]/[STORY-ID]-impl.md\` containing the implementation notes and AC status
 
 After saving, confirm with: \`✓ Saved source, test, and implementation record\``
 }
@@ -825,7 +879,7 @@ Per category (Performance, Reliability, Security, Scalability, Accessibility, In
 
 ### Open Questions
 OQ-XX: [Question] — *Owner: [role]* — *Deadline: [date/sprint]* — *Impact if unanswered: H/M/L*
-Categorise by: Design, Engineering, Business, Legal/Compliance, Data.${saveToFile('artifacts/planning/prd.md')}
+Categorise by: Design, Engineering, Business, Legal/Compliance, Data.${saveToFile('aaid_artifacts/planning/prd.md')}
 `
 }
 
@@ -905,7 +959,7 @@ Top 15–20 stories ready for the first 2–3 sprints (fully groomed ACs, no unr
 | Estimated Calendar Months | |
 
 ### Backlog Health Notes
-4–6 observations: epics with thin coverage, stories too large, hidden dependencies, missing technical/infrastructure stories, spikes disguised as features. End with 3–5 specific recommendations before sprint 1.${saveToFile('artifacts/planning/backlog.md')}
+4–6 observations: epics with thin coverage, stories too large, hidden dependencies, missing technical/infrastructure stories, spikes disguised as features. End with 3–5 specific recommendations before sprint 1.${saveToFile('aaid_artifacts/planning/backlog.md')}
 `
 }
 
@@ -1150,21 +1204,21 @@ function helpCommand(_opts: CommandGeneratorOptions): string {
 |---|---|---|
 | \`/aaid-help\` | Any time you need a command reference | This help table |
 | \`/aaid-migrate\` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all planning artifacts | \`requirements.md\`, \`architecture.md\`, \`backlog.md\` |
-| \`/aaid-requirements\` | New project — interview-driven product requirements | \`artifacts/planning/requirements.md\` |
-| \`/aaid-brd\` | Formal Business Requirements Document — stakeholders, objectives, scope, risks | \`artifacts/planning/brd.md\` |
-| \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional requirements | \`artifacts/planning/prd.md\` |
-| \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and story point estimates | \`artifacts/planning/backlog.md\` |
-| \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities | \`artifacts/planning/competitor-analysis.md\` |
-| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases | \`artifacts/planning/gtm.md\` |
-| \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | \`artifacts/planning/architecture.md\` |
-| \`/aaid-write-story\` | Write a single user story card with acceptance criteria | \`artifacts/tracking/stories/[ID].md\` |
+| \`/aaid-requirements\` | New project — interview-driven product requirements | \`aaid_artifacts/planning/requirements.md\` |
+| \`/aaid-brd\` | Formal Business Requirements Document — stakeholders, objectives, scope, risks | \`aaid_artifacts/planning/brd.md\` |
+| \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional requirements | \`aaid_artifacts/planning/prd.md\` |
+| \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and story point estimates | \`aaid_artifacts/planning/backlog.md\` |
+| \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities | \`aaid_artifacts/planning/competitor-analysis.md\` |
+| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases | \`aaid_artifacts/planning/gtm.md\` |
+| \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | \`aaid_artifacts/planning/architecture.md\` |
+| \`/aaid-write-story\` | Write a single user story card with acceptance criteria | \`aaid_artifacts/tracking/stories/[ID].md\` |
 | \`/aaid-dev-story\` | Implement a story — source file + test file + implementation record | Saved to your source paths |
 | \`/aaid-generate-tests\` | Generate a complete test suite for an existing source file | Saved to test path |
-| \`/aaid-review-code\` | PR-style code review — inline comments, quality scores, final verdict | \`artifacts/implementation/[date]/code-review.md\` |
-| \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | \`artifacts/planning/threat-model.md\` |
-| \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING guide | Multiple files |
+| \`/aaid-review-code\` | PR-style code review — inline comments, quality scores, final verdict | \`aaid_artifacts/implementation/[date]/code-review.md\` |
+| \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | \`aaid_artifacts/planning/threat-model.md\` |
+| \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING, high-level project overview, component deep-dives | Multiple files (pick A–G) |
 | \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example | Infrastructure files |
-| \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour | \`artifacts/implementation/[date]/debug-report.md\` |
+| \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour | \`aaid_artifacts/implementation/[date]/debug-report.md\` |
 | \`/aaid-explain-code\` | Step-by-step walkthrough of any code section — no file saved | Chat response only |
 
 ## Recommended Starting Flow
@@ -1277,14 +1331,14 @@ Document the ACTUAL architecture found in the code:
 ## Step 4 — Save
 
 Write each generated document using your file tools:
-- \`artifacts/planning/requirements.md\`
-- \`artifacts/planning/architecture.md\`
-- \`artifacts/planning/backlog.md\`
+- \`aaid_artifacts/planning/requirements.md\`
+- \`aaid_artifacts/planning/architecture.md\`
+- \`aaid_artifacts/planning/backlog.md\`
 
-Create the \`artifacts/planning/\` directory if it does not exist.
+Create the \`aaid_artifacts/planning/\` directory if it does not exist.
 
 After saving all three files, confirm with:
-\`✓ Migration complete — requirements.md, architecture.md, backlog.md saved to artifacts/planning/\`
+\`✓ Migration complete — requirements.md, architecture.md, backlog.md saved to aaid_artifacts/planning/\`
 
 Then suggest the next steps:
 1. Review and refine the generated artifacts (AI inference is a starting point)

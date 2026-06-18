@@ -55,7 +55,7 @@ export class DesignReviewGate extends BaseGate {
       detail:     'No Architecture Decision Records found',
       remediation: [
         'Run: aaid run architect — to generate ADRs',
-        'Or create an ADR manually in artifacts/planning/adrs/ADR-001-<title>.md',
+        'Or create an ADR manually in aaid_artifacts/planning/adrs/ADR-001-<title>.md',
       ],
     }
   }

@@ -222,9 +222,9 @@ export function registerMigrateCommand(program: Command): void {
         }
 
         const outputPaths: Record<string, string> = {
-          requirements: 'artifacts/planning/requirements.md',
-          architecture: 'artifacts/planning/architecture.md',
-          backlog:      'artifacts/planning/backlog.md',
+          requirements: 'aaid_artifacts/planning/requirements.md',
+          architecture: 'aaid_artifacts/planning/architecture.md',
+          backlog:      'aaid_artifacts/planning/backlog.md',
         }
 
         for (const key of requestedKeys) {

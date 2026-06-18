@@ -287,12 +287,12 @@ export function registerInitCommand(program: Command): void {
         spinner.succeed('aaid.config.yaml written')
 
         // ----------------------------------------------------------------
-        // 6. Create artifacts/ structure
+        // 6. Create aaid_artifacts/ structure
         // ----------------------------------------------------------------
-        spinner.start('Creating artifacts/ structure…')
+        spinner.start('Creating aaid_artifacts/ structure…')
         const artifactManager = new ArtifactManager(projectRoot)
         await artifactManager.ensureStructure()
-        spinner.succeed('artifacts/ structure created')
+        spinner.succeed('aaid_artifacts/ structure created')
 
         // ----------------------------------------------------------------
         // 7. Initialise empty state.json via StateCoordinator
