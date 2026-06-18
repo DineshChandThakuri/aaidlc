@@ -72,44 +72,65 @@ artifacts/ committed to your repo
 
 ## Prerequisites
 
-- **Node.js** 18.0.0 or higher
-- **An AI provider API key** — or a local model via Ollama (no key needed)
-- **A project directory** — works with new projects and existing codebases
+- **Node.js** 18.0.0 or higher ([download](https://nodejs.org))
+- **Claude Code** VS Code extension or desktop app — for chat mode (recommended)
+- **An AI provider API key** — only if you use CLI mode. Not needed for chat mode.
 
 ---
 
 ## Installation
 
-```bash
-# Install globally
-npm install -g aaidlc
+### Recommended — use `npx` (no install needed)
 
-# Or use without installing
+The simplest way. No PATH issues, always uses the latest version:
+
+```bash
+cd your-project
 npx aaidlc init
 ```
+
+### Alternative — install globally
+
+```bash
+npm install -g aaidlc
+```
+
+> **Windows note:** If you get `aaidlc is not recognized` after global install, your npm global bin folder is not in PATH. Use `npx aaidlc` instead — it works without any PATH configuration.
 
 ---
 
 ## Quick Start
 
+### New project
+
 ```bash
 # 1. Navigate to your project
 cd my-project
 
-# 2. Initialise aaidlc
-aaidlc init
+# 2. Initialise — follow the wizard
+npx aaidlc init
 
-# 3. Set your API key (example for Claude)
-export ANTHROPIC_API_KEY=sk-ant-...
-
-# 4. Run the first agent
-aaidlc run pm --task requirements --product "Describe your product here"
-
-# 5. Check what was generated
-aaidlc status
+# 3. Open the project in VS Code with Claude Code extension
+# 4. Type in Claude Code chat:
+/aaid-requirements
 ```
 
-The wizard during `aaidlc init` asks for your project name, tech stack, design patterns, and AI provider. Everything else is automatic.
+### Existing / legacy project
+
+```bash
+# 1. Navigate to your project
+cd my-existing-project
+
+# 2. Initialise
+npx aaidlc init
+
+# 3. Open in VS Code with Claude Code, then run:
+/aaid-migrate
+```
+
+`/aaid-migrate` reads your existing codebase, asks you questions about it, and generates `requirements.md`, `architecture.md`, and `backlog.md` — turning your existing code into structured business and technical documentation.
+
+The wizard during `npx aaidlc init` asks for your project name, tech stack, design patterns, and AI provider. For chat mode, skip the API key step — it is not required.
 
 ---
 
@@ -131,12 +152,12 @@ Best for: automated pipelines, CI/CD integration, batch processing of multiple s
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. No API key needed — works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app. After `aaidlc init`, 16 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. No API key needed — works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app. After `aaidlc init`, 17 slash commands appear in your Claude Code chat.
 
 ```
-/aaidlc-requirements
-/aaidlc-architecture
-/aaidlc-dev-story
+/aaid-requirements
+/aaid-architecture
+/aaid-dev-story
 ```
 
 Claude interviews you, generates the output, and **saves the files to your project automatically** using its built-in file tools. No copy-pasting.
@@ -187,23 +208,24 @@ your-project/
 │   └── state.json                 ← Phase & sprint state tracker (gitignored)
 │
 ├── .claude/
-│   └── commands/                  ← Claude Code slash commands (16 files)
-│       ├── aaidlc-requirements.md
-│       ├── aaidlc-brd.md
-│       ├── aaidlc-prd.md
-│       ├── aaidlc-backlog.md
-│       ├── aaidlc-competitor-analysis.md
-│       ├── aaidlc-gtm.md
-│       ├── aaidlc-architecture.md
-│       ├── aaidlc-write-story.md
-│       ├── aaidlc-dev-story.md
-│       ├── aaidlc-generate-tests.md
-│       ├── aaidlc-review-code.md
-│       ├── aaidlc-threat-model.md
-│       ├── aaidlc-generate-docs.md
-│       ├── aaidlc-devops.md
-│       ├── aaidlc-debug.md
-│       └── aaidlc-explain-code.md
+│   └── commands/                  ← Claude Code slash commands (17 files)
+│       ├── aaid-requirements.md
+│       ├── aaid-brd.md
+│       ├── aaid-prd.md
+│       ├── aaid-backlog.md
+│       ├── aaid-competitor-analysis.md
+│       ├── aaid-gtm.md
+│       ├── aaid-architecture.md
+│       ├── aaid-migrate.md
+│       ├── aaid-write-story.md
+│       ├── aaid-dev-story.md
+│       ├── aaid-generate-tests.md
+│       ├── aaid-review-code.md
+│       ├── aaid-threat-model.md
+│       ├── aaid-generate-docs.md
+│       ├── aaid-devops.md
+│       ├── aaid-debug.md
+│       └── aaid-explain-code.md
 │
 └── artifacts/                     ← All AI-generated outputs (commit these)
     │
@@ -238,7 +260,7 @@ your-project/
 
 **`.aaid/state.json`** — Tracks the current SDLC phase, sprint state, story statuses, and gate results. Automatically gitignored. Rebuilt from artifacts if lost.
 
-**`.claude/commands/`** — Markdown files that become slash commands in Claude Code. Each file is a structured prompt template. Type `/aaidlc-requirements` in Claude Code chat to invoke it.
+**`.claude/commands/`** — Markdown files that become slash commands in Claude Code. Each file is a structured prompt template. Type `/aaid-requirements` in Claude Code chat to invoke it.
 
 **`artifacts/planning/`** — Every strategic and technical document generated by the PM and Architect agents. These are plain Markdown files — readable, diffable, committable.
 
@@ -285,7 +307,7 @@ Reads requirements, BRD, and PRD. Produces the architecture document and Archite
 aaidlc run dev --story E-01-01
 
 # Or use chat mode for interactive implementation
-# → /aaidlc-dev-story in Claude Code
+# → /aaid-dev-story in Claude Code
 ```
 
 The dev agent reads the story, the full architecture, and all prior context. It produces a source file, a test file, and an implementation record. Triggers **code-standards**, **test-coverage**, and **security-scan** gates on each story.
@@ -344,11 +366,14 @@ aaidlc run devops
 ### Gate commands
 
 ```bash
-aaidlc gate design-review            # Run design review gate only
-aaidlc gate code-standards           # Run code standards gate only
-aaidlc gate test-coverage            # Run test coverage gate only
-aaidlc gate security-scan            # Run security scan gate only
-aaidlc gate all                      # Run all gates
+aaidlc gate run design-review        # Run design review gate only
+aaidlc gate run code-standards       # Run code standards gate only
+aaidlc gate run test-coverage        # Run test coverage gate only
+aaidlc gate run security-scan        # Run security scan gate only
+aaidlc gate run all                  # Run all gates
+
+aaidlc gate skip design-review --reason "spike, no ADR needed" --expires 2026-08-01
+aaidlc gate list-bypasses            # Show all active and expired bypasses
 ```
 
 ### Sprint commands
@@ -389,67 +414,45 @@ aaidlc skill gtm "product name"                     # GTM strategy
 
 ## Chat Mode — Slash Commands
 
-After `aaidlc init`, 16 slash commands are available in Claude Code. Type them directly in the Claude Code chat panel in VS Code or the desktop app.
+After `npx aaidlc init`, 17 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
 
-**No API key required** — chat mode uses your Claude Pro subscription.
+**No API key required** — chat mode works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app.
 
-### Planning commands
+> **Commands not showing up?** Claude Code does not pick up new command files automatically. After running `aaidlc init`, press `Ctrl+Shift+P` → **Developer: Reload Window** and the commands will appear.
 
-| Command | What it does | Output |
+### All commands
+
+| Command | When to use | What it produces |
 |---|---|---|
-| `/aaidlc-requirements` | Interviews you about your product, generates requirements | `artifacts/planning/requirements.md` |
-| `/aaidlc-brd` | Generates Business Requirements Document | `artifacts/planning/brd.md` |
-| `/aaidlc-prd` | Generates Product Requirements Document | `artifacts/planning/prd.md` |
-| `/aaidlc-backlog` | Generates full product backlog with epics and stories | `artifacts/planning/backlog.md` |
-| `/aaidlc-competitor-analysis` | Market and competitor research | `artifacts/planning/competitor-analysis.md` |
-| `/aaidlc-gtm` | Go-to-market strategy | `artifacts/planning/gtm.md` |
-
-### Design commands
-
-| Command | What it does | Output |
-|---|---|---|
-| `/aaidlc-architecture` | System architecture, ADRs, data model, API contracts | `artifacts/planning/architecture.md` |
-
-### Development commands
-
-| Command | What it does | Output |
-|---|---|---|
-| `/aaidlc-write-story` | Interviews you and creates a story card | `artifacts/tracking/stories/[ID].md` |
-| `/aaidlc-dev-story` | Implements a story — source file + test file + impl record | Saved to your source paths |
-| `/aaidlc-generate-tests` | Generates a complete test suite for a source file | Saved to test path |
-
-### Quality commands
-
-| Command | What it does | Output |
-|---|---|---|
-| `/aaidlc-review-code` | Code review against your project standards | `artifacts/implementation/[date]/code-review.md` |
-| `/aaidlc-threat-model` | OWASP-structured threat model for your system | `artifacts/planning/threat-model.md` |
-
-### Operations commands
-
-| Command | What it does | Output |
-|---|---|---|
-| `/aaidlc-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING | Multiple files |
-| `/aaidlc-devops` | CI/CD pipeline, Dockerfile, docker-compose, .env.example | Infrastructure files |
-
-### Daily commands
-
-| Command | What it does | Output |
-|---|---|---|
-| `/aaidlc-debug` | Structured debug report for an error or issue | `artifacts/implementation/[date]/debug-report.md` |
-| `/aaidlc-explain-code` | Explains a codebase section — no file saved | Chat response only |
+| `/aaid-migrate` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all three planning artifacts | `requirements.md`, `architecture.md`, `backlog.md` |
+| `/aaid-requirements` | New project — interview-driven product requirements | `artifacts/planning/requirements.md` |
+| `/aaid-brd` | Business Requirements Document — stakeholders, objectives, scope, risks | `artifacts/planning/brd.md` |
+| `/aaid-prd` | Product Requirements Document — personas, user journeys, functional requirements | `artifacts/planning/prd.md` |
+| `/aaid-backlog` | Full product backlog with epics, stories, and story points | `artifacts/planning/backlog.md` |
+| `/aaid-competitor-analysis` | Market landscape, competitor comparison, positioning | `artifacts/planning/competitor-analysis.md` |
+| `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases | `artifacts/planning/gtm.md` |
+| `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | `artifacts/planning/architecture.md` |
+| `/aaid-write-story` | Write a single user story card with acceptance criteria | `artifacts/tracking/stories/[ID].md` |
+| `/aaid-dev-story` | Implement a story — generates source file + test file + implementation record | Saved to your source paths |
+| `/aaid-generate-tests` | Generate a complete test suite for an existing source file | Saved to test path |
+| `/aaid-review-code` | PR-style code review — inline comments, scores, verdict | `artifacts/implementation/[date]/code-review.md` |
+| `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | `artifacts/planning/threat-model.md` |
+| `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING guide | Multiple files |
+| `/aaid-devops` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example | Infrastructure files |
+| `/aaid-debug` | Structured root cause analysis for an error or bug | `artifacts/implementation/[date]/debug-report.md` |
+| `/aaid-explain-code` | Step-by-step explanation of any code section — no file saved | Chat response only |
 
 ### How slash commands work
 
-Each command interviews you with targeted questions before generating output. For example, `/aaidlc-dev-story` asks:
+Every command interviews you before generating output — it asks targeted questions one at a time rather than dumping a form. For example `/aaid-dev-story` asks:
 
-1. The story (user narrative + acceptance criteria)
-2. The source file path to create or modify
-3. Any interfaces or base classes to implement
-4. External dependencies to use
-5. Related completed stories for context
+1. Is this production work or a prototype/spike? *(relaxes requirements for spikes)*
+2. Paste the story — user narrative and acceptance criteria
+3. What file path should be created or modified?
+4. Any existing interfaces or base classes to implement?
+5. Related completed stories for context?
 
-Then it generates the source file, test file, and implementation record — and saves all three automatically using Claude Code's file tools.
+Then it generates the source file, test file, and implementation record — and saves all three directly to your project using Claude Code's file tools. No copy-pasting.
 
 ---
 
@@ -652,6 +655,33 @@ Runs after the security phase. Three independent tiers.
 ---
 
 ## Troubleshooting
+
+### Slash commands not showing in Claude Code
+
+After running `npx aaidlc init`, Claude Code does not detect the new `.claude/commands/` files until you reload the window.
+
+**Fix:** Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac) → type **Developer: Reload Window** → Enter.
+
+After reload, type `/aaid-` in the Claude Code chat panel and the commands will appear as suggestions.
+
+---
+
+### `aaidlc` command not found after global install (Windows)
+
+npm's global bin folder is not in your PATH. Use `npx` instead — it requires no PATH configuration:
+
+```bash
+npx aaidlc init
+npx aaidlc status
+npx aaidlc gate run all
+```
+
+Or fix PATH permanently by running this in PowerShell and restarting the terminal:
+```powershell
+[System.Environment]::SetEnvironmentVariable("PATH", $env:PATH + ";$(npm config get prefix)", "User")
+```
+
+---
 
 ### `No aaid.config.yaml found`
 

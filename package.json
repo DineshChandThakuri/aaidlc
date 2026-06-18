@@ -1,6 +1,6 @@
 {
   "name": "aaidlc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Agentic AI Development Life Cycle — specialized AI agents, enforced quality gates, and multi-LLM support for every phase of software delivery",
   "main": "dist/index.js",
   "bin": {
@@ -31,7 +31,9 @@
   "files": [
     "dist",
     "templates",
-    "docs"
+    "docs",
+    "README.md",
+    "CHANGELOG.md"
   ],
   "license": "MIT",
   "dependencies": {
