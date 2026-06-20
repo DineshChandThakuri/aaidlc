@@ -2,32 +2,35 @@ import fs from 'fs-extra'
 import path from 'path'
 import { BaseGate } from './base.gate.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
-import type { AaidConfig, StackType } from '../types/config.types.js'
+import type { AaidConfig, LanguageType } from '../types/config.types.js'
 import type { GateResult, GateEvidence } from '../types/gate.types.js'
 
-const TEST_EXTENSIONS: Record<StackType, { src: string[]; test: string[] }> = {
-  typescript: { src: ['.ts'],  test: ['.test.ts', '.spec.ts'] },
-  react:      { src: ['.tsx', '.ts'], test: ['.test.tsx', '.test.ts', '.spec.tsx', '.spec.ts'] },
-  vue:        { src: ['.vue', '.ts'], test: ['.test.ts', '.spec.ts'] },
-  python:     { src: ['.py'],  test: ['_test.py', 'test_.py'] },
-  laravel:    { src: ['.php'], test: ['Test.php'] },
-  java:       { src: ['.java'], test: ['Test.java'] },
+const TEST_EXTENSIONS: Partial<Record<LanguageType, { src: string[]; test: string[] }>> = {
+  typescript: { src: ['.ts', '.tsx'], test: ['.test.ts', '.spec.ts', '.test.tsx', '.spec.tsx'] },
+  python:     { src: ['.py'],         test: ['_test.py', 'test_.py'] },
+  java:       { src: ['.java'],        test: ['Test.java'] },
+  php:        { src: ['.php'],         test: ['Test.php'] },
+  go:         { src: ['.go'],          test: ['_test.go'] },
+  csharp:     { src: ['.cs'],          test: ['Tests.cs', 'Test.cs'] },
+  ruby:       { src: ['.rb'],          test: ['_spec.rb'] },
+  rust:       { src: ['.rs'],          test: [] },
 }
 
-const SKIP_PATTERNS: Record<StackType, RegExp[]> = {
+const SKIP_PATTERNS: Partial<Record<LanguageType, RegExp[]>> = {
   typescript: [/it\.skip\s*\(/, /xit\s*\(/, /test\.skip\s*\(/],
-  react:      [/it\.skip\s*\(/, /xit\s*\(/, /test\.skip\s*\(/],
-  vue:        [/it\.skip\s*\(/, /xit\s*\(/, /test\.skip\s*\(/],
   python:     [/@pytest\.mark\.skip/, /unittest\.skip/],
-  laravel:    [/\$this->markTestSkipped/],
   java:       [/@Disabled/, /@Ignore/],
+  php:        [/\$this->markTestSkipped/],
+  go:         [/t\.Skip\s*\(/],
+  csharp:     [/\[Ignore\]/, /\[Skip\]/],
+  ruby:       [/\bskip\b/, /\bpending\b/],
 }
 
 export class TestCoverageGate extends BaseGate {
   readonly name        = 'test-coverage'
   readonly description = 'Test file presence, coverage threshold, no unjustified skips, no empty test files'
 
-  async check(_context: ContextEnvelope, config: AaidConfig): Promise<GateResult> {
+  async check(_context: ContextEnvelope, config: AaidConfig, _staged?: boolean): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
     evidence.push(await this.checkTestFilesExist(config))
@@ -54,7 +57,12 @@ export class TestCoverageGate extends BaseGate {
       return { check: 'test-files-exist', passed: true, severity: 'low', detail: 'No src/ directory — skipping' }
     }
 
-    const { src: srcExts, test: testSuffixes } = TEST_EXTENSIONS[config.project.stack]
+    const exts = TEST_EXTENSIONS[config.project.language]
+    if (!exts) {
+      return { check: 'test-files-exist', passed: true, severity: 'low', detail: 'No test config for this language' }
+    }
+
+    const { src: srcExts, test: testSuffixes } = exts
     const srcFiles  = await this.findFiles(srcDir, srcExts, testSuffixes)
     const missing   = srcFiles.filter(f => !this.hasTestFile(f, testSuffixes, srcDir))
 
@@ -104,8 +112,17 @@ export class TestCoverageGate extends BaseGate {
       return { check: 'no-unjustified-skips', passed: true, severity: 'low', detail: 'No src/ directory' }
     }
 
-    const skipPatterns = SKIP_PATTERNS[config.project.stack]
-    const { test: testSuffixes } = TEST_EXTENSIONS[config.project.stack]
+    const exts = TEST_EXTENSIONS[config.project.language]
+    if (!exts) {
+      return { check: 'no-unjustified-skips', passed: true, severity: 'low', detail: 'No test config for this language' }
+    }
+
+    const skipPatterns = SKIP_PATTERNS[config.project.language]
+    if (!skipPatterns) {
+      return { check: 'no-unjustified-skips', passed: true, severity: 'low', detail: 'No skip patterns configured for this language' }
+    }
+
+    const { test: testSuffixes } = exts
     const testFiles = await this.findTestFiles(testDir, testSuffixes)
     const violations: string[] = []
 
@@ -142,7 +159,12 @@ export class TestCoverageGate extends BaseGate {
       return { check: 'no-empty-test-files', passed: true, severity: 'low', detail: 'No src/ directory' }
     }
 
-    const { test: testSuffixes } = TEST_EXTENSIONS[config.project.stack]
+    const exts = TEST_EXTENSIONS[config.project.language]
+    if (!exts) {
+      return { check: 'no-empty-test-files', passed: true, severity: 'low', detail: 'No test config for this language' }
+    }
+
+    const { test: testSuffixes } = exts
     const testFiles = await this.findTestFiles(testDir, testSuffixes)
     const empty     = []
 

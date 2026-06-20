@@ -7,6 +7,7 @@ import { loadStandards, formatStandardsForPrompt } from '../standards/standards-
 import type { ContextEnvelope, AgentOutput, PhaseResult } from '../types/agent.types.js'
 import type { Story, Epic, ChangelogEntry } from '../types/artifact.types.js'
 import type { AaidConfig } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -122,7 +123,7 @@ export class StoryBridge {
       : '_No architecture phase output found in history._'
 
     // Load and format standards
-    const standards = loadStandards(config.project.stack)
+    const standards = loadStandards(config.project.language)
     const standardsContext = formatStandardsForPrompt(standards)
 
     // Summarise completed stories in the same epic
@@ -167,11 +168,11 @@ export class StoryBridge {
       ? `**Epic:** ${epic.id} — ${epic.title}\n${epic.description}`
       : '_No parent epic found._'
 
-    return `You are an expert ${config.project.stack} developer implementing a user story as part of the ${config.project.name} project.
+    return `You are an expert ${stackLabel(config)} developer implementing a user story as part of the ${config.project.name} project.
 
 ## Project
 - **Name:** ${config.project.name}
-- **Stack:** ${config.project.stack}
+- **Stack:** ${stackLabel(config)}
 - **Design patterns:** ${config.project.patterns.join(', ')}
 
 ## Epic
@@ -209,14 +210,14 @@ Respond with exactly these sections in order. Do not add extra sections.
 ## Source file
 **Path:** \`<relative/path/to/source.ts>\`
 
-\`\`\`${config.project.stack}
+\`\`\`${config.project.language}
 // full source file content here
 \`\`\`
 
 ## Test file
 **Path:** \`<relative/path/to/source.test.ts>\`
 
-\`\`\`${config.project.stack}
+\`\`\`${config.project.language}
 // full test file content here
 \`\`\`
 

@@ -3,7 +3,7 @@ import fs from 'fs-extra'
 import path from 'path'
 import { BaseGate } from './base.gate.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
-import type { AaidConfig, StackType, SeverityLevel } from '../types/config.types.js'
+import type { AaidConfig, LanguageType, SeverityLevel } from '../types/config.types.js'
 import type { GateResult, GateEvidence } from '../types/gate.types.js'
 
 // Tier 1 — deterministic, always runs
@@ -26,41 +26,46 @@ const BANNED_SECURITY_PATTERNS: Array<{ name: string; pattern: RegExp; severity:
   { name: 'shell exec concat',    pattern: /exec\s*\(\s*['"`][^'"]*\$\{/, severity: 'critical' },
 ]
 
-// Tier 2 — external audit tools per stack
-const AUDIT_COMMANDS: Partial<Record<StackType, { cmd: string; args: string[] }>> = {
-  typescript: { cmd: 'npm',      args: ['audit', '--json']           },
-  react:      { cmd: 'npm',      args: ['audit', '--json']           },
-  vue:        { cmd: 'npm',      args: ['audit', '--json']           },
+// Tier 2 — external audit tools per language
+const AUDIT_COMMANDS: Partial<Record<LanguageType, { cmd: string; args: string[] }>> = {
+  typescript: { cmd: 'npm',       args: ['audit', '--json']           },
   python:     { cmd: 'pip-audit', args: ['--format', 'json']         },
-  laravel:    { cmd: 'composer', args: ['audit', '--format', 'json'] },
+  php:        { cmd: 'composer',  args: ['audit', '--format', 'json'] },
+  rust:       { cmd: 'cargo',     args: ['audit', '--json']           },
 }
 
-const INSTALL_INSTRUCTIONS: Partial<Record<StackType, string>> = {
+const INSTALL_INSTRUCTIONS: Partial<Record<LanguageType, string>> = {
   typescript: 'npm is bundled with Node.js 18+ — ensure it is in PATH',
-  react:      'npm is bundled with Node.js 18+ — ensure it is in PATH',
-  vue:        'npm is bundled with Node.js 18+ — ensure it is in PATH',
   python:     'pip install pip-audit',
-  laravel:    'Upgrade to Composer 2.4+ (includes audit command)',
+  php:        'Upgrade to Composer 2.4+ (includes audit command)',
   java:       'Add OWASP Dependency Check plugin to pom.xml or build.gradle',
+  rust:       'cargo install cargo-audit',
+  go:         'govulncheck: go install golang.org/x/vuln/cmd/govulncheck@latest',
 }
 
 export class SecurityScanGate extends BaseGate {
   readonly name        = 'security-scan'
   readonly description = 'Secret detection, banned patterns, dependency audit (native tools), security agent coverage check'
 
-  async check(context: ContextEnvelope, config: AaidConfig): Promise<GateResult> {
+  async check(context: ContextEnvelope, config: AaidConfig, staged = false): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
-    // Tier 1 — deterministic, always runs
-    evidence.push(await this.scanSecrets())
-    evidence.push(await this.scanBannedPatterns())
-    evidence.push(await this.checkSecurityHeaders(config))
-
-    // Tier 2 — external tool (authoritative for CVEs, no AI fallback)
-    evidence.push(await this.runDependencyAudit(config))
-
-    // Tier 3 — envelope structural check (not AI re-evaluation)
-    evidence.push(this.checkSecurityAgentCoverage(context))
+    if (staged) {
+      // Staged mode: scan only staged files for secrets and banned patterns.
+      // Dependency audit and security headers are project-wide — skip them here.
+      const files = await this.getStagedFiles()
+      if (files.length === 0) {
+        return this.pass([{ check: 'staged-files', passed: true, severity: 'low', detail: 'No staged files to scan' }])
+      }
+      evidence.push(await this.scanSecretsInFiles(files))
+      evidence.push(await this.scanBannedPatternsInFiles(files))
+    } else {
+      evidence.push(await this.scanSecrets())
+      evidence.push(await this.scanBannedPatterns())
+      evidence.push(await this.checkSecurityHeaders(config))
+      evidence.push(await this.runDependencyAudit(config))
+      evidence.push(this.checkSecurityAgentCoverage(context))
+    }
 
     const failOn  = config.gates.security_scan.fail_on
     const failing = evidence.filter(e => !e.passed && failOn.includes(e.severity))
@@ -72,6 +77,62 @@ export class SecurityScanGate extends BaseGate {
       evidence,
       failing.flatMap(e => e.remediation ?? [])
     )
+  }
+
+  private async scanSecretsInFiles(files: string[]): Promise<GateEvidence> {
+    const violations: string[] = []
+    for (const file of files) {
+      try {
+        const content = await fs.readFile(file, 'utf8')
+        for (const { name, pattern } of SECRET_PATTERNS) {
+          if (pattern.test(content)) {
+            violations.push(`${path.relative(process.cwd(), file)}: ${name}`)
+          }
+        }
+      } catch { /* skip binary or unreadable files */ }
+    }
+    if (violations.length > 0) {
+      return {
+        check:      'secret-detection',
+        passed:     false,
+        severity:   'critical',
+        detail:     `${violations.length} potential secret(s) found in staged files`,
+        remediation: [
+          ...violations.slice(0, 5),
+          'Move secrets to environment variables or a secrets manager',
+          'Add the file to .gitignore if it is a local config file',
+        ],
+      }
+    }
+    return { check: 'secret-detection', passed: true, severity: 'low', detail: 'No secrets detected in staged files' }
+  }
+
+  private async scanBannedPatternsInFiles(files: string[]): Promise<GateEvidence> {
+    const critical: string[] = []
+    const high: string[] = []
+    for (const file of files) {
+      try {
+        const content = await fs.readFile(file, 'utf8')
+        for (const { name, pattern, severity } of BANNED_SECURITY_PATTERNS) {
+          if (pattern.test(content)) {
+            const rel = path.relative(process.cwd(), file)
+            if (severity === 'critical') critical.push(`${rel}: ${name}`)
+            else                         high.push(`${rel}: ${name}`)
+          }
+        }
+      } catch { /* skip binary or unreadable files */ }
+    }
+    const allViolations = [...critical, ...high]
+    if (allViolations.length > 0) {
+      return {
+        check:      'banned-security-patterns',
+        passed:     false,
+        severity:   critical.length > 0 ? 'critical' : 'high',
+        detail:     `${allViolations.length} banned security pattern(s) found in staged files`,
+        remediation: allViolations.slice(0, 5),
+      }
+    }
+    return { check: 'banned-security-patterns', passed: true, severity: 'low', detail: 'No banned security patterns in staged files' }
   }
 
   private async scanSecrets(): Promise<GateEvidence> {
@@ -131,11 +192,11 @@ export class SecurityScanGate extends BaseGate {
   }
 
   private async runDependencyAudit(config: AaidConfig): Promise<GateEvidence> {
-    if (config.project.stack === 'java') return this.checkJavaDependencyConfig()
+    if (config.project.language === 'java') return this.checkJavaDependencyConfig()
 
-    const auditCmd = AUDIT_COMMANDS[config.project.stack]
+    const auditCmd = AUDIT_COMMANDS[config.project.language]
     if (!auditCmd) {
-      return { check: 'dependency-audit', passed: true, severity: 'low', detail: `No audit tool configured for ${config.project.stack}` }
+      return { check: 'dependency-audit', passed: true, severity: 'low', detail: `No audit tool configured for ${config.project.language}` }
     }
 
     try {
@@ -147,7 +208,7 @@ export class SecurityScanGate extends BaseGate {
 
       if (exitCode === 1) {
         // Exit code 1 = vulnerabilities found (not a tool failure)
-        const vulnCount = this.parseVulnCount(stdout, config.project.stack)
+        const vulnCount = this.parseVulnCount(stdout, config.project.language)
         return {
           check:      'dependency-audit',
           passed:     false,
@@ -167,7 +228,7 @@ export class SecurityScanGate extends BaseGate {
         severity:   'high',
         detail:     `${auditCmd.cmd} is not installed or failed to run (exit ${exitCode})`,
         remediation: [
-          `Install ${auditCmd.cmd}: ${INSTALL_INSTRUCTIONS[config.project.stack] ?? 'see documentation'}`,
+          `Install ${auditCmd.cmd}: ${INSTALL_INSTRUCTIONS[config.project.language] ?? 'see documentation'}`,
           'AI-based CVE detection is NOT a substitute — install the tool before proceeding',
         ],
       }
@@ -233,9 +294,9 @@ export class SecurityScanGate extends BaseGate {
     return { check: 'security-agent-coverage', passed: true, severity: 'low', detail: 'Security agent output covers all required sections' }
   }
 
-  private parseVulnCount(output: string, stack: StackType): number | null {
+  private parseVulnCount(output: string, language: LanguageType): number | null {
     try {
-      if (['typescript', 'react', 'vue'].includes(stack)) {
+      if (language === 'typescript') {
         const json = JSON.parse(output) as { metadata?: { vulnerabilities?: { total?: number } } }
         return json?.metadata?.vulnerabilities?.total ?? null
       }
@@ -281,7 +342,7 @@ export class SecurityScanGate extends BaseGate {
 
   private async checkSecurityHeaders(config: AaidConfig): Promise<GateEvidence> {
     type HeaderIndicator = { patterns: RegExp[]; tool: string; installHint: string }
-    const indicators: Partial<Record<StackType, HeaderIndicator>> = {
+    const indicators: Partial<Record<LanguageType, HeaderIndicator>> = {
       typescript: {
         patterns: [
           /require\(['"]helmet['"]\)/,
@@ -293,24 +354,6 @@ export class SecurityScanGate extends BaseGate {
         ],
         tool: 'helmet',
         installHint: 'npm install helmet  →  app.use(helmet())',
-      },
-      react: {
-        patterns: [
-          /require\(['"]helmet['"]\)/,
-          /from\s+['"]helmet['"]/,
-          /app\.use\s*\(\s*helmet/,
-        ],
-        tool: 'helmet',
-        installHint: 'npm install helmet  →  app.use(helmet()) in your Express/Next.js server',
-      },
-      vue: {
-        patterns: [
-          /require\(['"]helmet['"]\)/,
-          /from\s+['"]helmet['"]/,
-          /app\.use\s*\(\s*helmet/,
-        ],
-        tool: 'helmet',
-        installHint: 'npm install helmet  →  app.use(helmet()) in your Express server',
       },
       python: {
         patterns: [
@@ -324,7 +367,7 @@ export class SecurityScanGate extends BaseGate {
         tool: 'flask-talisman (Flask) or Django SecurityMiddleware',
         installHint: 'Flask: pip install flask-talisman  |  Django: add SecurityMiddleware + SECURE_HSTS_SECONDS in settings.py',
       },
-      laravel: {
+      php: {
         patterns: [
           /SecureHeaders/,
           /Strict-Transport-Security/i,
@@ -345,11 +388,19 @@ export class SecurityScanGate extends BaseGate {
         tool: 'Spring Security headers config',
         installHint: 'Configure http.headers().frameOptions().deny().and().httpStrictTransportSecurity() in SecurityConfig',
       },
+      go: {
+        patterns: [
+          /helmet\.Use\(/,
+          /secure\./,
+        ],
+        tool: 'Go secure middleware',
+        installHint: 'Use github.com/unrolled/secure or chi middleware',
+      },
     }
 
-    const indicator = indicators[config.project.stack]
+    const indicator = indicators[config.project.language]
     if (!indicator) {
-      return { check: 'security-headers', passed: true, severity: 'low', detail: `No security header check configured for ${config.project.stack}` }
+      return { check: 'security-headers', passed: true, severity: 'low', detail: `No security header check configured for ${config.project.language}` }
     }
 
     const rootEntryFiles = ['app.ts', 'app.js', 'server.ts', 'server.js', 'index.ts', 'index.js',

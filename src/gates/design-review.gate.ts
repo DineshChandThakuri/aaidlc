@@ -9,7 +9,7 @@ export class DesignReviewGate extends BaseGate {
   readonly name        = 'design-review'
   readonly description = 'Verifies ADR exists, patterns documented, no god objects, API contracts and data model present'
 
-  async check(context: ContextEnvelope, config: AaidConfig): Promise<GateResult> {
+  async check(context: ContextEnvelope, config: AaidConfig, _staged?: boolean): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
     evidence.push(await this.checkAdrExists(config))

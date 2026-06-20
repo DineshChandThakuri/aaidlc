@@ -1,6 +1,7 @@
 import { BaseAgent } from './base.agent.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
 import type { AgentName, SeverityLevel } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 
 export class SecurityAgent extends BaseAgent {
   readonly name: AgentName = 'security'
@@ -8,7 +9,7 @@ export class SecurityAgent extends BaseAgent {
 
   buildSystemPrompt(context: ContextEnvelope): string {
     const priorContext = this.contextManager.buildAgentContext(context, 'security')
-    const stack = this.config.project.stack
+    const stack = stackLabel(this.config)
     const projectName = this.config.project.name
     const failOn: SeverityLevel[] = this.config.gates.security_scan.fail_on
 

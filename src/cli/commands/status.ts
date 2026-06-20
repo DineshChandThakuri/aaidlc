@@ -175,7 +175,8 @@ function printStatus(
 
   process.stdout.write('\n')
   process.stdout.write(chalk.bold(`  Project: ${config.project.name}`) + '\n')
-  process.stdout.write(chalk.dim(`  Stack:   ${config.project.stack}`) + '\n')
+  process.stdout.write(chalk.dim(`  Language: ${config.project.language}`) + '\n')
+  process.stdout.write(chalk.dim(`  Framework: ${config.project.framework === 'none' ? '—' : config.project.framework}`) + '\n')
   process.stdout.write(`  Phase:   ${chalk.cyan(String(phase))}` + '\n')
   process.stdout.write('\n')
 

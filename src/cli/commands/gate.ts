@@ -47,7 +47,9 @@ export function registerGateCommand(program: Command): void {
   gateCmd
     .command('run <name>')
     .description('Run a quality gate: design-review | code-standards | test-coverage | security-scan | all')
-    .action(async (name: string) => {
+    .option('--staged', 'Scan only git-staged files (used by pre-commit hook; only code-standards and security-scan support this)')
+    .action(async (name: string, opts: { staged?: boolean }) => {
+      const staged   = opts.staged ?? false
       const gateName = name as GateName
 
       if (gateName !== 'all' && !GATE_NAMES.includes(gateName as typeof GATE_NAMES[number])) {
@@ -75,19 +77,24 @@ export function registerGateCommand(program: Command): void {
         let anyBlockingFailure = false
 
         if (gateName === 'all') {
+          // In staged mode, only run the two file-based gates
+          const gatesToRun = staged
+            ? (['code-standards', 'security-scan'] as GateName[])
+            : (GATE_NAMES as unknown as GateName[])
+
           spinner.stop()
-          const results = await runner.runAll(envelope, config)
-          for (const result of results) {
+          for (const gName of gatesToRun) {
+            const result = await runner.run(gName, envelope, config, staged)
             if (!result.passed && result.blocking) anyBlockingFailure = true
           }
           if (anyBlockingFailure) {
             logger.error('One or more blocking gates failed.')
           } else {
-            logger.success('All gates passed.')
+            logger.success(staged ? 'Staged gate checks passed.' : 'All gates passed.')
           }
         } else {
           spinner.stop()
-          const result = await runner.run(gateName, envelope, config)
+          const result = await runner.run(gateName, envelope, config, staged)
           if (!result.passed && result.blocking) {
             anyBlockingFailure = true
             logger.error(`Gate "${gateName}" failed (blocking).`)

@@ -1,6 +1,7 @@
 import { BaseAgent } from './base.agent.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
 import type { AgentName } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 
 export class ReviewerAgent extends BaseAgent {
   readonly name: AgentName = 'reviewer'
@@ -9,7 +10,7 @@ export class ReviewerAgent extends BaseAgent {
   buildSystemPrompt(context: ContextEnvelope): string {
     const priorContext = this.contextManager.buildAgentContext(context, 'reviewer')
     const patterns = this.config.project.patterns
-    const stack = this.config.project.stack
+    const stack = stackLabel(this.config)
     const projectName = this.config.project.name
     const maxComplexity = this.config.gates.code_standards.max_complexity
     const maxLintErrors = this.config.gates.code_standards.max_lint_errors

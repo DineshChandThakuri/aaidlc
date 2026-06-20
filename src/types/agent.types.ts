@@ -1,4 +1,4 @@
-import type { AgentName, StackType } from './config.types.js'
+import type { AgentName } from './config.types.js'
 import type { GateResult } from './gate.types.js'
 
 export type SDLCPhase =
@@ -14,7 +14,7 @@ export type SDLCPhase =
   | 'deployment'
 
 export interface StandardsContext {
-  stack: StackType
+  stack: string
   rules: Record<string, unknown>
   banned: Array<{ pattern: string; reason: string }>
 }

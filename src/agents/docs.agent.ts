@@ -1,6 +1,7 @@
 import { BaseAgent } from './base.agent.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
 import type { AgentName } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 
 export class DocsAgent extends BaseAgent {
   readonly name: AgentName = 'docs'
@@ -8,7 +9,7 @@ export class DocsAgent extends BaseAgent {
 
   buildSystemPrompt(context: ContextEnvelope): string {
     const priorContext = this.contextManager.buildAgentContext(context, 'docs')
-    const stack = this.config.project.stack
+    const stack = stackLabel(this.config)
     const projectName = this.config.project.name
 
     const phaseHistory = context.history

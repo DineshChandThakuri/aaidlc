@@ -1,4 +1,19 @@
-export type StackType = 'typescript' | 'react' | 'vue' | 'python' | 'laravel' | 'java'
+export type LanguageType = 'typescript' | 'python' | 'java' | 'php' | 'go' | 'csharp' | 'ruby' | 'rust'
+
+export type FrameworkType =
+  | 'react' | 'nextjs' | 'vue' | 'nuxt' | 'angular' | 'svelte' | 'nestjs' | 'express' | 'fastify'
+  | 'django' | 'fastapi' | 'flask'
+  | 'spring-boot' | 'quarkus'
+  | 'laravel' | 'symfony'
+  | 'gin' | 'echo' | 'fiber'
+  | 'aspnet-core'
+  | 'rails'
+  | 'axum' | 'actix'
+  | 'none'
+
+/** @deprecated Use LanguageType — kept for gate lookup tables that key on language */
+export type StackType = LanguageType
+
 export type AgentName = 'pm' | 'architect' | 'dev' | 'qa' | 'security' | 'reviewer' | 'devops' | 'docs'
 export type AIProvider = 'claude' | 'openai' | 'gemini' | 'openai-compatible'
 export type DesignPattern =
@@ -20,7 +35,8 @@ export interface GateConfig {
 export interface AaidConfig {
   project: {
     name: string
-    stack: StackType
+    language: LanguageType
+    framework: FrameworkType
     patterns: DesignPattern[]
   }
   agents: {
@@ -51,4 +67,12 @@ export interface AaidConfig {
     competitor_analysis: boolean
     gtm_strategy: boolean
   }
+}
+
+/** Returns a human-readable label like "TypeScript (NestJS)" or "Python (Django)" */
+export function stackLabel(config: AaidConfig): string {
+  const { language, framework } = config.project
+  return framework && framework !== 'none'
+    ? `${language} (${framework})`
+    : language
 }

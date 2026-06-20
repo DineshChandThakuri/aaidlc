@@ -32,7 +32,7 @@ export class GateRunner {
     )
   }
 
-  async run(gateName: string, envelope: ContextEnvelope, config: AaidConfig): Promise<GateResult> {
+  async run(gateName: string, envelope: ContextEnvelope, config: AaidConfig, staged = false): Promise<GateResult> {
     const bypass = this.getActiveBypass(gateName)
     if (bypass) {
       logger.warn(`Gate "${gateName}" bypassed — Reason: ${bypass.reason}`)
@@ -49,7 +49,7 @@ export class GateRunner {
 
     const gate = this.gates.get(gateName)
     if (!gate) throw new Error(`Gate not registered: '${gateName}'`)
-    const result = await gate.check(envelope, config)
+    const result = await gate.check(envelope, config, staged)
     logger.gate(result)
     return result
   }

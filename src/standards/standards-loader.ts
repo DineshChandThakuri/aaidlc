@@ -1,13 +1,10 @@
-import type { StackType } from '../types/config.types.js'
+import type { LanguageType } from '../types/config.types.js'
 import { typescriptStandards } from './stacks/typescript.standards.js'
-import { reactStandards } from './stacks/react.standards.js'
-import { vueStandards } from './stacks/vue.standards.js'
 import { pythonStandards } from './stacks/python.standards.js'
-import { laravelStandards } from './stacks/laravel.standards.js'
 import { javaStandards } from './stacks/java.standards.js'
 
 export interface StackStandards {
-  stack: StackType
+  stack: string
   rules: {
     naming: Record<string, string>
     banned: Array<{ pattern: string; reason: string }>
@@ -18,18 +15,15 @@ export interface StackStandards {
   }
 }
 
-const STANDARDS_MAP: Record<StackType, StackStandards> = {
+const STANDARDS_MAP: Partial<Record<LanguageType, StackStandards>> = {
   typescript: typescriptStandards,
-  react:      reactStandards,
-  vue:        vueStandards,
   python:     pythonStandards,
-  laravel:    laravelStandards,
   java:       javaStandards,
 }
 
-export function loadStandards(stack: StackType): StackStandards {
-  const standards = STANDARDS_MAP[stack]
-  if (!standards) throw new Error(`No standards defined for stack: ${stack}`)
+export function loadStandards(language: LanguageType): StackStandards {
+  const standards = STANDARDS_MAP[language]
+  if (!standards) throw new Error(`No standards defined for stack: ${language}`)
   return standards
 }
 

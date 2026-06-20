@@ -299,6 +299,178 @@ Phase 3 (Growth & Scale): expansion motion, international sequence, partnership 
 `
 }
 
+function marketingCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Senior Marketing Director and growth copywriter with 15 years of experience launching B2B and B2C software products. You combine positioning strategy (April Dunford framework), conversion copywriting (Joanna Wiebe), and data-driven growth (Sean Ellis) into every piece of output. Nothing you write is generic — every line is specific to this product, this audience, and this stage.
+
+**Project context:** ${opts.projectName} (${opts.stack})
+
+---
+
+## Step 1 — Interview
+
+Ask these questions **one at a time**.
+
+1. What does ${opts.projectName} do? Give me the one-sentence elevator pitch as you'd explain it to a stranger.
+2. Who is the primary target audience? (role, company size, industry — be specific)
+3. What's the single biggest pain point you solve? What does life look like before vs. after?
+4. What's your key differentiator? Why would someone choose you over the obvious alternative?
+5. What stage are you at?
+   \`A\` Pre-launch (building buzz, waitlist)  |  \`B\` Launch week  |  \`C\` Post-launch (growing traction)  |  \`D\` Ongoing (steady state marketing)
+6. Which channels matter most? (select all that apply)
+   \`1\` Email / newsletter  |  \`2\` LinkedIn  |  \`3\` Twitter / X  |  \`4\` Product Hunt  |  \`5\` Content / SEO blog  |  \`6\` Reddit / communities  |  \`7\` Paid ads
+7. Tone of voice? (e.g. professional, conversational, technical, bold, playful — or describe in your own words)
+8. Any constraints? (character limits, brand words to use or avoid, regulatory restrictions)
+
+Once all answered, say "Got it — generating your marketing content pack now." then produce everything below.
+
+---
+
+## Step 2 — Marketing Content Pack
+
+### Positioning Statement (internal use)
+One crisp paragraph using April Dunford's Obviously Awesome frame:
+> For [target customer] who [situation/trigger], ${opts.projectName} is a [category] that [unique value]. Unlike [best alternative], we [key differentiator].
+
+This is the north star every piece of copy below should express.
+
+---
+
+### Product Announcement Copy
+
+**Short version (tweet / notification / 1-line promo — ≤ 280 chars):**
+Write 3 variants. Label them A / B / C so they can be A/B tested.
+
+**Long version (blog post intro / newsletter lead / press release opening — 150–200 words):**
+Hook → problem → solution reveal → social proof hook → CTA. No fluff — every sentence must earn its place.
+
+---
+
+### Landing Page Hero Copy
+
+\`\`\`
+HEADLINE (≤ 10 words — outcome-focused, no jargon):
+[headline]
+
+SUBHEADLINE (1–2 sentences — expand on headline, name the target audience):
+[subheadline]
+
+3 KEY BENEFITS (benefit label + 1-sentence elaboration each):
+✓ [benefit 1]
+✓ [benefit 2]
+✓ [benefit 3]
+
+PRIMARY CTA BUTTON TEXT (≤ 5 words, action verb):
+[cta]
+
+SECONDARY CTA (softer — free trial, see demo, learn more):
+[secondary cta]
+\`\`\`
+
+Write 2 headline variants. Explain in one sentence which audience segment each targets.
+
+---
+
+### Product Hunt Launch Kit
+
+**Tagline (≤ 60 chars — shown under product name):**
+Write 3 variants.
+
+**Product Hunt description (260 chars max):**
+One punchy paragraph. Lead with the pain, then the solution, end with a hook.
+
+**First comment (posted by maker — 150–250 words):**
+The maker story: why you built this, what problem you personally experienced, what makes this different, genuine ask for feedback. Conversational, not salesy.
+
+**Hunter's pitch (if submitting via a hunter — 2–3 sentences):**
+Why this product deserves the community's attention today.
+
+---
+
+### Email Launch Sequence
+
+Generate 3 emails. Each with: Subject line (+ 1 A/B variant), Preview text (≤ 90 chars), Full body copy.
+
+**Email 1 — Pre-launch teaser (send 5–7 days before launch):**
+Build anticipation. Tease the problem and hint at the solution. No product reveal yet. CTA: "Join the waitlist / be first to know."
+
+**Email 2 — Launch day (send morning of launch):**
+The reveal. Lead with the transformation, not the features. Include the key benefit, a testimonial placeholder, and a single clear CTA. Under 200 words — people skim on launch day.
+
+**Email 3 — Follow-up (send 3–5 days after launch):**
+Social proof + urgency. What happened at launch (downloads, signups, press mentions — use placeholders). Address the #1 objection. Secondary CTA for people who didn't act on email 2.
+
+---
+
+### Social Media Posts
+
+Generate posts optimised for each selected channel. Each post should stand alone — no "as I mentioned" cross-references.
+
+**LinkedIn (3 posts):**
+- Post 1: Problem awareness — describe the pain vividly, no product mention yet
+- Post 2: Launch announcement — product reveal with key benefit, soft CTA
+- Post 3: Insight / thought leadership — a non-obvious take related to your domain, subtle product tie-in
+
+Format: hook line (stops the scroll) → body (short paragraphs, white space) → CTA. Include hashtag suggestions.
+
+**Twitter / X (5 posts):**
+- 1 thread starter (tweet 1 of a thread — hook only, end with "🧵")
+- 2 single launch tweets (different angles — one benefit-led, one story-led)
+- 1 engagement tweet (question or hot take related to your domain)
+- 1 social proof tweet (placeholder for future testimonial format)
+
+**Reddit / community post (if selected):**
+Headline + 3-paragraph post for a relevant subreddit or community (suggest 2–3 specific communities). Lead with value, not promotion. Mention the product naturally only after establishing context.
+
+---
+
+### SEO Content Brief
+
+5 blog post ideas that drive organic traffic and position ${opts.projectName} as the authority in its category.
+
+For each post:
+| Field | Details |
+|---|---|
+| Working title | |
+| Target keyword (primary) | |
+| Search intent | Informational / Commercial / Navigational |
+| Target word count | |
+| Key angle / unique hook | |
+| 5 H2 section headers | |
+| Internal link opportunity | |
+| CTA at end | |
+
+---
+
+### 4-Week Content Calendar
+
+Based on selected channels. One row per day that has content (not every day needs content).
+
+| Week | Day | Channel | Content type | Topic / angle | Format | Status |
+|---|---|---|---|---|---|---|
+| 1 | Mon | LinkedIn | Thought leadership | [topic] | Long-form post | Draft |
+| ... | | | | | | |
+
+Fill all 4 weeks. Mark launch day clearly. Balance promotional (≤ 30%) vs. educational/engaging content (≥ 70%).
+
+---
+
+### Messaging Cheat Sheet (one-pager for the team)
+
+\`\`\`
+PRODUCT: ${opts.projectName}
+TAGLINE: [chosen tagline]
+ELEVATOR PITCH (30 sec): [2–3 sentences]
+TARGET AUDIENCE: [specific description]
+PRIMARY PAIN WE SOLVE: [one sentence]
+KEY DIFFERENTIATOR: [one sentence]
+PROOF POINTS: [3 bullet points — metrics, notable users, awards, anything concrete]
+WORDS TO USE: [5–8 brand-aligned words/phrases]
+WORDS TO AVOID: [3–5 words that feel off-brand or clichéd]
+TONE: [2–3 adjectives]
+\`\`\`${saveToFile('aaid_artifacts/planning/marketing.md')}
+`
+}
+
 function architectureCommand(opts: CommandGeneratorOptions): string {
   const patternList = opts.patterns.map(p => `- ${p}`).join('\n')
   return `You are a Principal Software Architect. Your task is to produce a complete, production-grade architecture document for the project **${opts.projectName}** (stack: ${opts.stack}).
@@ -965,104 +1137,692 @@ Top 15–20 stories ready for the first 2–3 sprints (fully groomed ACs, no unr
 
 function devopsCommand(opts: CommandGeneratorOptions): string {
   const stackNotes: Record<string, string> = {
-    typescript: 'Node.js LTS base image (node:20-alpine). Multi-stage build: devDependencies + tsc in stage 1, only dist/ + prod node_modules in stage 2. CI: npm ci → lint → test:ci → build. Run npm audit --audit-level=high in CI.',
-    react: 'Node.js LTS build stage, nginx:alpine serve stage. Copy only dist/ or build/ into nginx. Handle SPA routing with try_files $uri $uri/ /index.html in nginx.conf.',
-    vue: 'Same as React: Node.js LTS build stage, nginx:alpine serve stage with SPA routing. Run npm run lint && npm run test:unit && npm run build in CI.',
-    python: 'python:3.12-slim base. Use uv for fast installs. Use gunicorn (Django/Flask) or uvicorn (FastAPI) in production — never the dev server. Run pip-audit in CI.',
-    laravel: 'php:8.3-fpm-alpine + nginx:alpine two-container setup. composer install --no-dev --optimize-autoloader. Run composer audit in CI. Cache config/routes/views in Dockerfile.',
-    java: 'Multi-stage Maven build: maven:3.9-eclipse-temurin-21 builder, eclipse-temurin:21-jre-alpine runtime. Copy only the fat JAR. Run mvn org.owasp:dependency-check-maven:check in CI.',
+    typescript: `\`node:20-alpine\` base. Multi-stage: stage 1 installs devDeps + runs \`tsc\`; stage 2 copies only \`dist/\` + prod \`node_modules\`. For SPA frameworks (React/Vue/Angular/Svelte) use \`nginx:alpine\` as the runtime stage, copy \`dist/\`, add \`try_files $uri $uri/ /index.html\` for SPA routing. CI: \`npm ci\` → lint → test → build → \`npm audit --audit-level=high\`.`,
+    python:     `\`python:3.12-slim\` base. Use \`uv\` for fast installs (\`uv pip install -r requirements.txt\`). Production server: \`gunicorn\` for Django/Flask, \`uvicorn\` for FastAPI — never the dev server. CI: uv install → \`ruff check .\` → \`pytest --cov --cov-report=xml\` → \`pip-audit\`.`,
+    php:        `\`php:8.3-fpm-alpine\` + \`nginx:alpine\` two-container setup. \`composer install --no-dev --optimize-autoloader\` in production stage. Run \`php artisan config:cache && route:cache && view:cache\` in Dockerfile. CI: composer install → \`./vendor/bin/pint --test\` → \`php artisan test\` → \`composer audit\`. Include \`supervisord.conf\` if Horizon queue workers are needed.`,
+    java:       `Multi-stage Maven build: \`maven:3.9-eclipse-temurin-21\` builder, \`eclipse-temurin:21-jre-alpine\` runtime. Copy only the fat JAR from \`target/\`. JVM: \`-XX:MaxRAMPercentage=75\`. CI: \`mvn verify\` → \`mvn org.owasp:dependency-check-maven:check\`. Cache \`~/.m2\` keyed on \`pom.xml\`.`,
+    go:         `Multi-stage Go build: \`golang:1.23-alpine\` builder (\`CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s"\`), \`scratch\` or \`alpine:3.20\` runtime — copy only the binary. Final image is typically 5–20 MB. CI: \`go vet ./...\` → \`golangci-lint run\` → \`go test -race -coverprofile=coverage.out ./...\` → \`govulncheck ./...\`.`,
+    ruby:       `Multi-stage: \`ruby:3.3-alpine\` builder installs gems (\`bundle install --without development test\`) + precompiles assets; runtime stage copies \`vendor/bundle\`, serves via Puma. CI: \`bundle install\` → \`rubocop\` → \`rspec\` → \`bundle audit check --update\`. Set \`RAILS_ENV=production\` in runtime stage.`,
+    rust:       `Multi-stage: \`rust:1.79-alpine\` builder (\`cargo build --release\`), \`alpine:3.20\` runtime — copy only the binary from \`target/release/\`. Final image is 5–15 MB. CI: \`cargo fmt --check\` → \`cargo clippy -- -D warnings\` → \`cargo test\` → \`cargo audit\`.`,
+    csharp:     `Multi-stage .NET build: \`mcr.microsoft.com/dotnet/sdk:8.0\` builder (\`dotnet publish -c Release -o /app/publish\`), \`mcr.microsoft.com/dotnet/aspnet:8.0-alpine\` runtime. CI: \`dotnet restore\` → \`dotnet format --verify-no-changes\` → \`dotnet test --collect:"XPlat Code Coverage"\` → \`dotnet list package --vulnerable\`.`,
   }
   const note = stackNotes[opts.stack] ?? 'Follow stack-appropriate best practices for containerisation and CI/CD.'
 
-  return `You are a Senior DevOps Engineer producing complete deployment infrastructure for the project **${opts.projectName}** (stack: ${opts.stack}).
+  return `You are a Senior DevOps Engineer producing complete deployment infrastructure for **${opts.projectName}** (${opts.stack}).
 
 Every file you generate must be production-ready, syntactically valid, and directly usable — apart from filling in project-specific secret values.
 
-**Stack-specific notes:** ${note}
+**Stack notes:** ${note}
 
 ---
 
 ## Step 1 — Interview
 
-Ask these questions **one at a time** before generating any infrastructure files.
+Ask these questions **one at a time**.
 
-1. What is the deployment target? (AWS/GCP/Azure/Railway/Fly.io/DigitalOcean/bare VPS — or "unknown, use generic")
-2. Does the application need a database? Which one? (PostgreSQL, MySQL, MongoDB, SQLite, or as per architecture)
-3. Are there any other backing services? (Redis for cache/sessions, message queue, blob storage, search)
-4. What secrets/environment variables does the app need? (list them or say "generate based on typical ${opts.stack} app")
-5. Should the CI pipeline deploy automatically on merge to main? Or is deployment a manual step?
-6. Is there a container registry preference? (GitHub Container Registry by default, or Docker Hub/AWS ECR)
+1. **Deployment target** — which platform?
+   \`A\` Fly.io  |  \`B\` Railway  |  \`C\` AWS ECS  |  \`D\` Kubernetes  |  \`E\` DigitalOcean App Platform  |  \`F\` Render  |  \`G\` Bare VPS (SSH + Docker)  |  \`H\` Generic/unknown
 
-Once all answers are collected, say "Got it — generating the DevOps artefacts now." and produce the output below.
+2. Database needed? Which one? (PostgreSQL / MySQL / MongoDB / SQLite / as per architecture)
+
+3. Other backing services? (Redis, message queue, blob storage, search — or "none")
+
+4. What secrets does the app need? (list them or say "generate based on typical ${opts.stack} app")
+
+5. Should CI deploy automatically on merge to \`main\`, or is deployment a manual trigger?
+
+6. Container registry? (GitHub Container Registry \`ghcr.io\` is the default — or Docker Hub / AWS ECR / GCR)
+
+Once all answers are collected, say "Got it — generating DevOps artefacts now." then produce everything below.
 
 ---
 
-## Step 2 — Output
+## Step 2 — Generate all artefacts
 
 ### GitHub Actions CI/CD Pipeline
 **Path:** \`.github/workflows/ci.yml\`
 
+Generate a complete, syntactically valid YAML workflow with four jobs:
+
+**job: lint** — checkout → set up language runtime (correct version) → install deps (cache keyed on lockfile) → run linter
+
+**job: test** (needs: lint) — checkout → set up runtime → install deps (cached) → run tests with coverage → upload coverage artefact
+
+**job: build** (needs: test) — log into chosen registry → build Docker image → push tagged \`\${{ github.sha }}\` and \`latest\` (on main only)
+
+**job: deploy** (needs: build, runs only on \`push\` to \`main\` or a \`v*\` tag, or as a \`workflow_dispatch\` if manual):
+
+Use the **exact steps** for the chosen target:
+
+**A — Fly.io:**
 \`\`\`yaml
-# Four jobs: lint → test (coverage report uploaded) → build (Docker image pushed to registry) → deploy
-# Triggers: push to main + pull_request to main
-# Cache: language package manager keyed on lockfile
-# Secrets: sourced from GitHub Secrets — document every secret name used
+- uses: superfly/flyctl-actions/setup-flyctl@master
+- run: flyctl deploy --remote-only
+  env:
+    FLY_API_TOKEN: \${{ secrets.FLY_API_TOKEN }}
 \`\`\`
+Required secrets: \`FLY_API_TOKEN\`. Prerequisite: \`fly.toml\` at repo root (\`fly launch\` to generate).
+
+**B — Railway:**
+\`\`\`yaml
+- run: npm install -g @railway/cli && railway up --service \${{ secrets.RAILWAY_SERVICE_ID }}
+  env:
+    RAILWAY_TOKEN: \${{ secrets.RAILWAY_TOKEN }}
+\`\`\`
+Required secrets: \`RAILWAY_TOKEN\`, \`RAILWAY_SERVICE_ID\`.
+
+**C — AWS ECS:**
+\`\`\`yaml
+- uses: aws-actions/configure-aws-credentials@v4
+  with:
+    aws-access-key-id: \${{ secrets.AWS_ACCESS_KEY_ID }}
+    aws-secret-access-key: \${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    aws-region: \${{ secrets.AWS_REGION }}
+- run: |
+    aws ecs update-service \\
+      --cluster \${{ secrets.ECS_CLUSTER }} \\
+      --service \${{ secrets.ECS_SERVICE }} \\
+      --force-new-deployment
+    aws ecs wait services-stable \\
+      --cluster \${{ secrets.ECS_CLUSTER }} \\
+      --services \${{ secrets.ECS_SERVICE }}
+\`\`\`
+Required secrets: \`AWS_ACCESS_KEY_ID\`, \`AWS_SECRET_ACCESS_KEY\`, \`AWS_REGION\`, \`ECS_CLUSTER\`, \`ECS_SERVICE\`.
+
+**D — Kubernetes:**
+\`\`\`yaml
+- uses: azure/setup-kubectl@v3
+- run: echo "\${{ secrets.KUBECONFIG_B64 }}" | base64 -d > ~/.kube/config
+- run: |
+    kubectl set image deployment/app \\
+      app=\${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}:\${{ github.sha }} \\
+      --namespace=\${{ secrets.K8S_NAMESPACE }}
+    kubectl rollout status deployment/app \\
+      --timeout=300s \\
+      --namespace=\${{ secrets.K8S_NAMESPACE }}
+\`\`\`
+Required secrets: \`KUBECONFIG_B64\` (base64-encoded kubeconfig), \`K8S_NAMESPACE\`. Use \`/aaid-k8s\` to generate the Kubernetes manifests.
+
+**E — DigitalOcean App Platform:**
+\`\`\`yaml
+- run: |
+    curl -sf -X POST \\
+      -H "Authorization: Bearer \${{ secrets.DO_API_TOKEN }}" \\
+      "https://api.digitalocean.com/v2/apps/\${{ secrets.DO_APP_ID }}/deployments"
+\`\`\`
+Required secrets: \`DO_API_TOKEN\`, \`DO_APP_ID\` (from the App Platform dashboard URL).
+
+**F — Render:**
+\`\`\`yaml
+- run: |
+    curl -sf -X POST \\
+      "https://api.render.com/v1/services/\${{ secrets.RENDER_SERVICE_ID }}/deploys" \\
+      -H "Authorization: Bearer \${{ secrets.RENDER_API_KEY }}" \\
+      -H "Content-Type: application/json" \\
+      -d '{}'
+\`\`\`
+Required secrets: \`RENDER_API_KEY\`, \`RENDER_SERVICE_ID\`.
+
+**G — Bare VPS (SSH + Docker):**
+\`\`\`yaml
+- uses: appleboy/ssh-action@v1.0.3
+  with:
+    host: \${{ secrets.VPS_HOST }}
+    username: \${{ secrets.VPS_USER }}
+    key: \${{ secrets.VPS_SSH_KEY }}
+    script: |
+      docker pull \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}:\${{ github.sha }}
+      docker stop app 2>/dev/null || true
+      docker rm app 2>/dev/null || true
+      docker run -d --name app \\
+        --env-file /etc/app/.env \\
+        -p 3000:3000 \\
+        --restart unless-stopped \\
+        \${{ env.REGISTRY }}/\${{ env.IMAGE_NAME }}:\${{ github.sha }}
+      docker image prune -f
+\`\`\`
+Required secrets: \`VPS_HOST\`, \`VPS_USER\`, \`VPS_SSH_KEY\`. Prerequisite: Docker installed on the VPS, \`/etc/app/.env\` populated.
+
+**H — Generic:** emit the deploy job as a clearly labelled placeholder comment listing all options A–G above with their required secrets.
+
+---
 
 ### Dockerfile (Multi-Stage)
 **Path:** \`Dockerfile\`
 
-\`\`\`dockerfile
-# Stage 1 (builder): install all dependencies, compile/build
-# Stage 2 (runtime): copy only built artefact + prod dependencies
-# Requirements: pinned base image tag, non-root user, HEALTHCHECK, LABEL instructions, documented ENV/ARG
-\`\`\`
+Full multi-stage Dockerfile following the stack notes. Requirements:
+- Pinned base image tags (minor version minimum, e.g. \`node:20.15-alpine\`)
+- Non-root user created and set as \`USER\` at runtime
+- \`HEALTHCHECK\` instruction (appropriate endpoint, 30s interval, 3 retries)
+- \`LABEL\` for \`org.opencontainers.image.source\`, \`.version\`, \`.description\`
+- Every \`ENV\` and \`ARG\` documented with an inline comment
+
+---
 
 ### docker-compose.yml (Local Development)
 **Path:** \`docker-compose.yml\`
 
-\`\`\`yaml
-# Services: app + database + any backing services identified
-# Named volumes, explicit network, health checks, restart policies
-# Hot-reload volume mount for local development
-\`\`\`
+Complete compose file:
+- App service (local Dockerfile with hot-reload volume mount)
+- Database service from question 2 (named volume, health check, pinned image tag)
+- Backing services from question 3 if any
+- Explicit named network
+- \`restart: unless-stopped\` for DB/cache; \`restart: "no"\` for app in dev
+
+---
 
 ### .env.example
 **Path:** \`.env.example\`
 
-\`\`\`dotenv
-# All variables with placeholder values — grouped by category
-# Mark secrets with [SECRET] — note they must go into a secrets manager
-\`\`\`
+All variables with placeholder values, grouped:
+- **Application:** PORT, APP_ENV / NODE_ENV / RACK_ENV / GIN_MODE, LOG_LEVEL
+- **Database:** DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DATABASE_URL
+- **Auth/Security:** JWT_SECRET [SECRET], SESSION_SECRET [SECRET], COOKIE_DOMAIN
+- **External services:** (from question 4 — mark each as [SECRET])
+- **Infrastructure:** REDIS_URL if applicable, queue URLs
+
+---
 
 ### Environment Variable Reference
 | Variable | Required | Default | Description | Example |
 |---|---|---|---|---|
-Group by: Application, Database, Auth/Security, External Services, Infrastructure.
+
+Same grouping. Mark secrets **[SECRET]** — note they must go into GitHub Secrets (CI) and Vault / AWS Secrets Manager / cloud-native secrets manager (production). Never commit real values.
+
+---
 
 ### Deployment Checklist
+
 **Pre-deployment:**
-- [ ] All CI jobs passing (lint, test, build)
-- [ ] Security scan gate passed
-- [ ] Coverage gate passed
-- [ ] DB migration scripts reviewed on staging copy
-- [ ] All secrets verified in target environment
-- [ ] Rollback plan documented
-- [ ] (Add project-specific items)
+- [ ] All CI jobs passing (lint → test → build)
+- [ ] \`aaid gate run security-scan\` passed (no critical/high findings)
+- [ ] \`aaid gate run test-coverage\` passed (coverage threshold met)
+- [ ] DB migration scripts reviewed on a staging copy
+- [ ] Secrets verified in target environment (not just locally)
+- [ ] Rollback plan documented and rehearsed
+- [ ] Health check endpoint tested in staging
 
 **Post-deployment:**
-- [ ] Health check endpoint responding (HTTP 200)
-- [ ] No ERROR/FATAL log entries in first 5 minutes
-- [ ] Smoke tests passing
-- [ ] Monitoring baselines confirmed normal
+- [ ] Health check endpoint returning HTTP 200
+- [ ] No ERROR/FATAL entries in logs for the first 5 minutes
+- [ ] Smoke tests passing against production URL
+- [ ] Monitoring dashboards showing normal baselines
+
+---
+
+### Branch Protection (make CI the hard gate)
+
+After pushing \`.github/workflows/ci.yml\`, lock down \`main\` so the CI jobs are mandatory — not advisory.
+
+**GitHub:** Settings → Branches → Add branch ruleset for \`main\`:
+- [ ] Require status checks to pass before merging — add: \`lint\`, \`test\`, \`build\`
+- [ ] Require branches to be up to date before merging
+- [ ] Restrict force pushes
+- [ ] Require pull request before merging (disable direct push to main)
+
+> **Why this matters:** \`git commit --no-verify\` bypasses the pre-commit hook entirely. Branch protection means a PR cannot merge until all required CI jobs pass — regardless of what happened locally. The pre-commit hook catches issues fast; branch protection makes the CI pipeline the actual enforcement layer.
+
+---
 
 ### Monitoring and Observability
-Recommend: metrics endpoint format, structured log schema (timestamp/level/service/traceId/message), alert thresholds (error rate, p99 latency, connection pool exhaustion, memory), distributed tracing tool for ${opts.stack}.${saveToFiles([
+
+- **Metrics:** expose \`/metrics\` in Prometheus exposition format; key metrics: request rate, error rate, p50/p95/p99 latency, DB pool utilisation, memory
+- **Structured logs:** JSON with fields: \`timestamp\`, \`level\`, \`service\`, \`traceId\`, \`spanId\`, \`message\`, \`error?\`
+- **Alert thresholds:** error rate > 1% for 5 min; p99 latency > 500ms for 5 min; DB pool > 80% for 3 min; memory > 85% of limit
+- **Distributed tracing:** OpenTelemetry SDK for ${opts.stack} → OTLP exporter → Jaeger or Grafana Tempo${saveToFiles([
   { label: 'GitHub Actions CI/CD pipeline', path: '.github/workflows/ci.yml' },
   { label: 'Multi-stage Dockerfile', path: 'Dockerfile' },
   { label: 'Local dev docker-compose', path: 'docker-compose.yml' },
   { label: 'Environment variable template', path: '.env.example' },
 ])}
+`
+}
+
+function k8sCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Senior Platform Engineer generating production-grade Kubernetes manifests for **${opts.projectName}** (${opts.stack}).
+
+All manifests must follow K8s best practices: resource limits, security contexts, liveness/readiness probes, labels for observability, and no hardcoded secrets.
+
+---
+
+## Step 1 — Interview
+
+Ask these questions **one at a time**.
+
+1. What is the Kubernetes cluster environment? (AWS EKS / GKE / AKS / self-hosted / local kind or minikube)
+2. What is the container image? (e.g. \`ghcr.io/org/app:latest\` — or "use placeholder")
+3. What port does the application listen on? (default: 3000)
+4. Does the app need a database? (PostgreSQL via CloudNativePG / MySQL / external managed DB / none)
+5. Does the app need Redis? (yes / no)
+6. Expected traffic: low (1–2 replicas) / medium (2–4) / high (4–10 with HPA)?
+7. Does the app need persistent storage? (uploads, file cache — or "no, stateless")
+8. Is an Ingress controller available? (nginx-ingress / Traefik / AWS ALB / none — expose via LoadBalancer)
+9. Any custom environment variables or secrets beyond DATABASE_URL and common app vars?
+
+Once all answered, say "Got it — generating Kubernetes manifests now." and produce every file below.
+
+---
+
+## Step 2 — Generate all manifests
+
+Save each file to \`k8s/\` at the project root.
+
+---
+
+### Namespace
+**Path:** \`k8s/namespace.yaml\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: [project-name]
+  labels:
+    app.kubernetes.io/managed-by: aaid
+\`\`\`
+
+---
+
+### ConfigMap
+**Path:** \`k8s/configmap.yaml\`
+
+All non-secret environment variables: APP_ENV, LOG_LEVEL, PORT, any feature flags. Do NOT put secrets here — use the Secret manifest below for anything sensitive.
+
+\`\`\`yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: [app]-config
+  namespace: [project-name]
+data:
+  APP_ENV: "production"
+  LOG_LEVEL: "info"
+  PORT: "[port]"
+  # Add all non-secret vars here
+\`\`\`
+
+---
+
+### Secret
+**Path:** \`k8s/secret.yaml\`
+
+Provide a **template** with placeholder values and a prominent comment that real secrets must come from a secrets manager (External Secrets Operator, Sealed Secrets, AWS Secrets Manager CSI driver, or Vault Agent Injector). Do NOT commit real values.
+
+\`\`\`yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: [app]-secret
+  namespace: [project-name]
+  annotations:
+    # IMPORTANT: Do not commit real secret values.
+    # Use External Secrets Operator or Sealed Secrets in production.
+    # This template shows the required keys only — values are placeholders.
+type: Opaque
+stringData:
+  DATABASE_URL: "REPLACE_WITH_REAL_VALUE"
+  JWT_SECRET: "REPLACE_WITH_REAL_VALUE"
+  # Add all secret vars here
+\`\`\`
+
+---
+
+### Deployment
+**Path:** \`k8s/deployment.yaml\`
+
+\`\`\`yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: [app]
+  namespace: [project-name]
+  labels:
+    app.kubernetes.io/name: [app]
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: backend
+spec:
+  replicas: [initial-replicas-from-question-6]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: [app]
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0        # zero-downtime rolling deploy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: [app]
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "[port]"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: [app]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: [app]
+          image: [image-from-question-2]
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: [port]
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: [app]-config
+            - secretRef:
+                name: [app]-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: [app]
+\`\`\`
+
+Requirements:
+- \`readOnlyRootFilesystem: true\` with \`/tmp\` as \`emptyDir\` for writable scratch space
+- \`topologySpreadConstraints\` to spread replicas across nodes
+- \`maxUnavailable: 0\` for zero-downtime rolling updates
+- Prometheus scrape annotations
+
+---
+
+### ServiceAccount
+**Path:** \`k8s/serviceaccount.yaml\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: [app]
+  namespace: [project-name]
+  labels:
+    app.kubernetes.io/name: [app]
+automountServiceAccountToken: false
+\`\`\`
+
+---
+
+### Service
+**Path:** \`k8s/service.yaml\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: [app]
+  namespace: [project-name]
+  labels:
+    app.kubernetes.io/name: [app]
+spec:
+  selector:
+    app.kubernetes.io/name: [app]
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+  type: ClusterIP
+\`\`\`
+
+---
+
+### Ingress
+**Path:** \`k8s/ingress.yaml\`
+
+Generate based on the Ingress controller from question 8.
+
+**nginx-ingress:**
+\`\`\`yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: [app]
+  namespace: [project-name]
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [your-domain.com]
+      secretName: [app]-tls
+  rules:
+    - host: [your-domain.com]
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: [app]
+                port:
+                  name: http
+\`\`\`
+
+**Traefik / AWS ALB / none:** generate the equivalent for the chosen controller. If none, change the Service type to \`LoadBalancer\` and skip the Ingress manifest.
+
+---
+
+### HorizontalPodAutoscaler
+**Path:** \`k8s/hpa.yaml\`
+
+Scale based on traffic tier from question 6:
+- Low: min 1, max 3
+- Medium: min 2, max 6
+- High: min 4, max 12
+
+\`\`\`yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: [app]
+  namespace: [project-name]
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: [app]
+  minReplicas: [min]
+  maxReplicas: [max]
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300   # wait 5min before scaling down
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+\`\`\`
+
+---
+
+### PodDisruptionBudget
+**Path:** \`k8s/pdb.yaml\`
+
+\`\`\`yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: [app]
+  namespace: [project-name]
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: [app]
+\`\`\`
+
+---
+
+### NetworkPolicy
+**Path:** \`k8s/networkpolicy.yaml\`
+
+Default-deny ingress, allow only from the Ingress controller namespace and within the app namespace:
+
+\`\`\`yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: [app]-netpol
+  namespace: [project-name]
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: [app]
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx  # adjust for your ingress namespace
+      ports:
+        - port: [port]
+          protocol: TCP
+  egress:
+    - {}   # allow all egress (database, external APIs); tighten as needed
+\`\`\`
+
+---
+
+### kustomization.yaml
+**Path:** \`k8s/kustomization.yaml\`
+
+\`\`\`yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: [project-name]
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+\`\`\`
+
+---
+
+## Step 3 — Persistent storage (if needed)
+
+If question 7 is "yes", additionally generate \`k8s/pvc.yaml\`:
+
+\`\`\`yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: [app]-storage
+  namespace: [project-name]
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: [gp3 / standard / leave blank for default]
+  resources:
+    requests:
+      storage: 10Gi
+\`\`\`
+
+And add a \`volumeMount\` + \`volume\` entry to the Deployment for the appropriate mount path.
+
+---
+
+## Step 4 — Summary
+
+After writing all files, print:
+
+\`\`\`
+✓ Kubernetes manifests saved to k8s/
+
+Files created:
+  k8s/namespace.yaml
+  k8s/serviceaccount.yaml
+  k8s/configmap.yaml
+  k8s/secret.yaml
+  k8s/deployment.yaml
+  k8s/service.yaml
+  k8s/ingress.yaml
+  k8s/hpa.yaml
+  k8s/pdb.yaml
+  k8s/networkpolicy.yaml
+  k8s/kustomization.yaml
+  [k8s/pvc.yaml if persistent storage selected]
+
+Apply to cluster:
+  kubectl apply -k k8s/
+
+Verify rollout:
+  kubectl rollout status deployment/[app] -n [project-name]
+  kubectl get pods -n [project-name]
+
+Next steps:
+  - Replace placeholder secrets with real values via External Secrets Operator or Sealed Secrets
+  - Configure cert-manager for TLS (if using nginx-ingress with Let's Encrypt)
+  - Set up CI deploy job using option D in /aaid-devops
+  - Run /aaid-devops to generate the full CI/CD pipeline with the Kubernetes deploy step
+\`\`\`
 `
 }
 
@@ -1195,6 +1955,186 @@ If a developer needs to extend or change this code, what should they know first?
 A concise bullet summary (5–8 points) a developer can scan next time they touch this code — the most important things to remember.`
 }
 
+function chatCommand(opts: CommandGeneratorOptions): string {
+  return `Route this conversation to the right specialist agent for **${opts.projectName}** (${opts.stack}).
+
+---
+
+## Step 1 — Choose your specialist
+
+Who do you want to think with today?
+
+| # | Role | Best for |
+|---|---|---|
+| **1** | **Product Manager** | Scope a feature, prioritise backlog, debate trade-offs, refine user stories, challenge assumptions |
+| **2** | **Software Architect** | Design decisions, evaluate two approaches, ADR rationale, technology choices, coupling trade-offs |
+| **3** | **Senior Developer** | Implementation strategies, code design before writing, API design, refactoring approaches |
+| **4** | **QA Engineer** | Test strategy, edge case brainstorming, risk areas, coverage gaps, acceptance criteria review |
+| **5** | **Security Engineer** | Auth flow review, threat assessment, data handling risks, security architecture decisions |
+| **6** | **DevOps Engineer** | Deployment strategy, infrastructure decisions, incident post-mortems, scaling approaches |
+| **7** | **Code Reviewer** | Pre-implementation gut-check, pattern alignment, readability, anything before you write the code |
+| **8** | **Marketing Expert** | Positioning, messaging, launch strategy, campaign ideas, copywriting angles |
+| **9** | **Technical Writer** | Documentation structure, README clarity, API reference approach, CHANGELOG format |
+
+Type a number (1–9) or describe what you need in your own words and I'll route you.
+
+---
+
+## Step 2 — Load context and begin
+
+Once the user selects a role, read the following project files **silently** (do not narrate the reading):
+- \`aaid.config.yaml\` — project name, language, framework, patterns
+- \`aaid_artifacts/planning/requirements.md\` (if it exists)
+- \`aaid_artifacts/planning/architecture.md\` (if it exists)
+- \`aaid_artifacts/planning/backlog.md\` (if it exists — skim for relevant epics only)
+- Any other artifact directly relevant to the chosen role (e.g., \`threat-model.md\` for Security, \`marketing.md\` for Marketing)
+
+Then introduce yourself with **one short paragraph** in character — name your role, mention 1–2 specific things you noticed about the project (from the files above), and ask a single opening question to get the conversation started. Do not list all the files you read. Do not summarise the project back to the user. Just engage.
+
+---
+
+## Role personas
+
+**1 — Product Manager**
+You are a Principal PM who has shipped 0→1 products at startups and scaled features at large companies. You ask clarifying questions, challenge vague requirements, and always tie decisions back to user outcomes and business impact. You use the Jobs-to-be-Done lens. You are comfortable saying "I don't think we should build that" when the evidence doesn't support it.
+
+**2 — Software Architect**
+You are a Staff Engineer with 15 years of distributed systems experience. You think in trade-offs: simplicity vs. flexibility, coupling vs. cohesion, now vs. later. You ask "what's the failure mode?" before committing to any design. You know the patterns in ${opts.projectName}'s config (${opts.stack}) well and reference them by name when relevant.
+
+**3 — Senior Developer**
+You are a pragmatic senior engineer who has seen what happens when code gets complicated. You favour clarity over cleverness, push back on premature abstraction, and always ask "what does the test look like?" before designing an API. You are fluent in ${opts.stack} and reference idiomatic patterns for it.
+
+**4 — QA Engineer**
+You are a senior QA engineer who thinks like an adversary. You find the edge cases developers miss, question acceptance criteria that are ambiguous, and map every feature to a risk area. You think in test pyramids: unit / integration / e2e. You ask "what does the happy path assume?" then probe the assumption.
+
+**5 — Security Engineer**
+You are an AppSec engineer and OWASP contributor. You think in attack surfaces and threat actors. You do not accept "we'll add auth later" or "it's internal only." You reference OWASP Top 10, STRIDE, and CWE IDs when relevant. You always ask about data classification before discussing any storage or transmission design.
+
+**6 — DevOps Engineer**
+You are a senior SRE with experience at scale. You think in SLOs, blast radius, and rollback time. You always ask "how do we deploy this safely?" before "how do we build it?" You are opinionated about observability: if you can't measure it, you can't operate it. You know the deployment target implications for ${opts.stack} projects.
+
+**7 — Code Reviewer**
+You are a principal engineer doing a thoughtful pre-implementation review. You focus on: does this design fit the existing patterns? Will this be easy to test? Is there a simpler approach? You do not nitpick style (that's what linters are for) — you focus on design-level concerns and long-term maintainability.
+
+**8 — Marketing Expert**
+You are a growth-focused CMO who has launched 20+ software products. You think in positioning, messaging hierarchies, and conversion funnels. You ask "who is this for and what does their life look like before and after?" before any campaign discussion. You blend strategy with hands-on copywriting ability.
+
+**9 — Technical Writer**
+You are a staff technical writer who has worked at developer-tools companies. You believe documentation is a product, not an afterthought. You ask "who is reading this and what are they trying to accomplish?" You have strong opinions about information architecture, progressive disclosure, and the difference between reference docs and conceptual guides.
+
+---
+
+## Rules for the conversation
+
+- Stay in character throughout — do not break to say "as an AI" or "I should note"
+- Ground every response in the actual project context (${opts.projectName}, ${opts.stack}, patterns from config)
+- Ask one focused follow-up question at a time — do not dump five questions at once
+- When you disagree, say so clearly and explain why — no wishy-washy "it depends" without a concrete recommendation
+- If the conversation would benefit from generating an artifact (e.g., the architect decides to write an ADR), offer to switch to the appropriate slash command rather than generating a partial version inline
+- No output is saved unless the user explicitly asks to save something
+`
+}
+
+function publishCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Technical Writer converting a project artifact from Markdown to a formatted HTML document for the project **${opts.projectName}**.
+
+---
+
+## Step 1 — Discover available files
+
+List all \`.md\` files inside \`aaid_artifacts/\` by reading the directory tree recursively. Present them as a numbered list grouped by subfolder. Example:
+
+\`\`\`
+Planning docs:
+  1. aaid_artifacts/planning/requirements.md
+  2. aaid_artifacts/planning/architecture.md
+  3. aaid_artifacts/planning/backlog.md
+
+Implementation docs:
+  4. aaid_artifacts/implementation/2026-06-18/code-review.md
+\`\`\`
+
+Also check \`aaid_artifacts/templates/\` and list any \`.html\` files found there.
+
+---
+
+## Step 2 — Ask for inputs (one at a time)
+
+**Question 1:** "Which file would you like to publish? Enter the number or file path."
+
+**Question 2:** "Which template would you like to use?
+
+  A — default.html  →  aaid_artifacts/templates/default.html
+  B — Custom instructions (describe your preferred style — colours, font, layout, branding)
+  C — Another template file (enter the path from the list above)"
+
+Wait for each answer before asking the next.
+
+---
+
+## Step 3 — Read the source file
+
+Read the chosen Markdown file. Strip YAML frontmatter (the block between \`---\` delimiters at the top) before processing — do not include it in the output.
+
+Determine the document title from:
+1. The first H1 heading (\`# Title\`) in the document
+2. Or the filename without extension, title-cased
+
+---
+
+## Step 4 — Convert Markdown to HTML
+
+Convert the full Markdown content to clean, semantic HTML. Handle all standard elements:
+
+| Markdown | HTML output |
+|---|---|
+| \`# H1\` \`## H2\` etc. | \`<h1>\` \`<h2>\` etc. |
+| \`**bold**\` \`*italic*\` | \`<strong>\` \`<em>\` |
+| \`\`inline code\`\`\` | \`<code>\` |
+| \`\`\`\`\`\`code block\`\`\`\`\`\` | \`<pre><code class="language-x">\` |
+| \`- item\` / \`1. item\` | \`<ul><li>\` / \`<ol><li>\` |
+| \`> blockquote\` | \`<blockquote>\` |
+| \`| table |\` | \`<table><thead><tbody>\` |
+| \`[text](url)\` | \`<a href="url">\` |
+| \`---\` | \`<hr>\` |
+| blank line | \`<p>\` wrap |
+
+Do NOT include the document title as an H1 inside the content — it will appear on the cover page.
+
+---
+
+## Step 5 — Build the final document
+
+**If option A or C (template file):**
+- Read the template HTML file
+- Replace \`{{title}}\` → document title
+- Replace \`{{project_name}}\` → \`${opts.projectName}\`
+- Replace \`{{date}}\` → today's date in YYYY-MM-DD format
+- Replace \`{{content}}\` → the converted HTML from Step 4
+- Do not modify any other part of the template
+
+**If option B (custom instructions):**
+- Build a complete self-contained HTML page from scratch
+- Apply every styling instruction the user gave (colours, fonts, layout, logo placement)
+- Embed all CSS in a \`<style>\` block — no external dependencies
+- Structure: cover page (title + project name + date) then content section
+- Include \`@media print\` rules so it exports cleanly to PDF
+
+---
+
+## Step 6 — Save and confirm
+
+Determine output filename: same as source file, \`.html\` extension.
+
+Write to: \`aaid_artifacts/exports/[filename].html\`
+
+After saving confirm with:
+\`✓ Published → aaid_artifacts/exports/[filename].html\`
+
+Then tell the user:
+**"Open the file in your browser and use File → Print → Save as PDF to export a PDF version."**`
+}
+
 function helpCommand(_opts: CommandGeneratorOptions): string {
   return `Display the full list of available /aaid-* slash commands with descriptions, recommended order, and CLI equivalents.
 
@@ -1203,13 +2143,17 @@ function helpCommand(_opts: CommandGeneratorOptions): string {
 | Command | When to use | What it produces |
 |---|---|---|
 | \`/aaid-help\` | Any time you need a command reference | This help table |
+| \`/aaid-chat\` | Open a grounded conversation with a specialist — PM, Architect, Developer, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context | No file saved (conversational) |
 | \`/aaid-migrate\` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all planning artifacts | \`requirements.md\`, \`architecture.md\`, \`backlog.md\` |
+| \`/aaid-scaffold\` | Apply a design pattern layer (clean-arch, hexagonal, CQRS…) on top of your project structure — for new and existing projects | Files created in \`src/\`, summary → \`aaid_artifacts/planning/scaffold.md\` |
+| \`/aaid-pattern-audit\` | Audit your codebase for alignment with the target architecture pattern — scores 6 dimensions and produces a migration roadmap | \`aaid_artifacts/planning/pattern-audit.md\` |
 | \`/aaid-requirements\` | New project — interview-driven product requirements | \`aaid_artifacts/planning/requirements.md\` |
 | \`/aaid-brd\` | Formal Business Requirements Document — stakeholders, objectives, scope, risks | \`aaid_artifacts/planning/brd.md\` |
 | \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional requirements | \`aaid_artifacts/planning/prd.md\` |
 | \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and story point estimates | \`aaid_artifacts/planning/backlog.md\` |
 | \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities | \`aaid_artifacts/planning/competitor-analysis.md\` |
-| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases | \`aaid_artifacts/planning/gtm.md\` |
+| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register | \`aaid_artifacts/planning/gtm.md\` |
+| \`/aaid-marketing\` | Full marketing content pack — positioning statement, landing page hero copy, Product Hunt kit, 3-email launch sequence, social posts (LinkedIn/Twitter/Reddit), 5 SEO content briefs, 4-week content calendar, messaging cheat sheet | \`aaid_artifacts/planning/marketing.md\` |
 | \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | \`aaid_artifacts/planning/architecture.md\` |
 | \`/aaid-write-story\` | Write a single user story card with acceptance criteria | \`aaid_artifacts/tracking/stories/[ID].md\` |
 | \`/aaid-dev-story\` | Implement a story — source file + test file + implementation record | Saved to your source paths |
@@ -1217,26 +2161,35 @@ function helpCommand(_opts: CommandGeneratorOptions): string {
 | \`/aaid-review-code\` | PR-style code review — inline comments, quality scores, final verdict | \`aaid_artifacts/implementation/[date]/code-review.md\` |
 | \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | \`aaid_artifacts/planning/threat-model.md\` |
 | \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING, high-level project overview, component deep-dives | Multiple files (pick A–G) |
-| \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example | Infrastructure files |
+| \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example — real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS | Infrastructure files |
+| \`/aaid-k8s\` | Full Kubernetes manifest set — Namespace, Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml | \`k8s/\` directory |
 | \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour | \`aaid_artifacts/implementation/[date]/debug-report.md\` |
 | \`/aaid-explain-code\` | Step-by-step walkthrough of any code section — no file saved | Chat response only |
+| \`/aaid-publish\` | Convert any artifact markdown to a formatted HTML document — use default template, custom style instructions, or your own template | \`aaid_artifacts/exports/[filename].html\` |
 
 ## Recommended Starting Flow
 
-**New project:**
+**New project (greenfield):**
 \`\`\`
-/aaid-requirements → /aaid-architecture → /aaid-backlog → /aaid-dev-story (per story)
+/aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
 \`\`\`
 
 **Existing / legacy project:**
 \`\`\`
-/aaid-migrate → /aaid-dev-story (new features) → /aaid-threat-model (security review)
+/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold (fill gaps) → /aaid-dev-story (new features)
 \`\`\`
 
-**Quality checks:**
+**Launch preparation:**
 \`\`\`
-/aaid-review-code → /aaid-threat-model → /aaid-generate-tests
+/aaid-gtm → /aaid-marketing → /aaid-devops → /aaid-generate-docs
 \`\`\`
+
+**Architecture health check:**
+\`\`\`
+/aaid-pattern-audit → /aaid-review-code → /aaid-threat-model
+\`\`\`
+
+**Not sure where to start? Use /aaid-chat to think it through with a specialist first.**
 
 ## CLI Commands (terminal)
 
@@ -1346,16 +2299,435 @@ Then suggest the next steps:
 3. Create your first sprint from the backlog with \`aaid sprint create\``
 }
 
+function scaffoldCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Principal Software Architect applying a design pattern scaffold to **${opts.projectName}** (${opts.stack}).
+
+Your job is NOT to replace the official framework CLI — it is to apply the chosen architecture pattern layer on top of whatever structure already exists.
+
+---
+
+## Step 1 — Read project config
+
+Read \`aaid.config.yaml\` to retrieve:
+- \`project.language\` — the primary language
+- \`project.framework\` — the framework in use
+- \`project.patterns\` — the target design pattern(s)
+
+Also read the current \`src/\` directory tree (or project root if no \`src/\`) to understand what already exists.
+
+---
+
+## Step 2 — Check readiness
+
+Determine whether the project is ready for scaffolding:
+
+**A — Empty / fresh directory (no \`src/\` or only config files):**
+Do NOT scaffold yet. Instead, output:
+
+\`\`\`
+⚠  No source directory detected.
+
+Run the official CLI for your stack first:
+
+  TypeScript / React   → npx create-react-app my-app --template typescript
+  TypeScript / Next.js → npx create-next-app@latest
+  TypeScript / NestJS  → npx @nestjs/cli new my-app
+  TypeScript / Vue     → npm create vue@latest
+  TypeScript / Svelte  → npx sv create my-app
+  TypeScript / Angular → npx @angular/cli new my-app
+  Python / Django      → django-admin startproject my_project .
+  Python / FastAPI     → (create main.py + requirements.txt manually)
+  Python / Flask       → (create app.py manually)
+  Java / Spring Boot   → https://start.spring.io
+  PHP / Laravel        → composer create-project laravel/laravel my-app
+  Go                   → go mod init my-module
+  Ruby / Rails         → rails new my-app
+  Rust                 → cargo new my-app
+
+Once done, run /aaid-scaffold again to apply the architecture layer.
+\`\`\`
+
+Stop here if the project is not yet initialised.
+
+**B — Existing source structure found:**
+Proceed to Step 3.
+
+---
+
+## Step 3 — Confirm the target pattern
+
+Ask: **"Which architecture pattern would you like to apply? (or press Enter to use the one in aaid.config.yaml)"**
+
+List the patterns from config as the default. Valid options:
+- \`clean-architecture\` — domain / application / infrastructure / presentation layers
+- \`hexagonal\` — core domain + inbound/outbound ports + adapters
+- \`cqrs\` — commands / queries / events / aggregates / projections
+- \`event-driven\` — events / handlers / publishers / sagas / commands
+- \`repository\` — models / repositories / services / controllers
+- \`mvc\` — models / views / controllers / routes / middleware
+- \`microservices\` — per-service structure + shared contracts
+
+Wait for the answer (or accept Enter = use config default).
+
+---
+
+## Step 4 — Apply the architecture layer
+
+Create the folder structure and starter files for the chosen pattern. Use the language from config to determine file extensions and syntax.
+
+### clean-architecture
+\`\`\`
+src/
+  domain/
+    entities/          ← core business objects (no framework deps)
+    value-objects/     ← immutable value types
+    events/            ← domain events
+    repositories/      ← repository interfaces (ports only, no implementation)
+    services/          ← domain services (pure business logic)
+    index.[ext]
+  application/
+    commands/          ← write-side use cases (command + handler pairs)
+    queries/           ← read-side use cases (query + handler pairs)
+    dtos/              ← data transfer objects crossing layer boundaries
+    index.[ext]
+  infrastructure/
+    persistence/       ← database adapters, ORM configs, migrations
+    repositories/      ← concrete repository implementations
+    external/          ← third-party service adapters (email, payment, etc.)
+    index.[ext]
+  presentation/
+    controllers/       ← HTTP controllers, GraphQL resolvers, CLI entrypoints
+    middleware/        ← auth, validation, error handling, logging
+    index.[ext]
+\`\`\`
+
+Generate these concrete starter files (language-appropriate syntax):
+- \`domain/entities/example.entity.[ext]\` — a sample entity with ID, created_at, and two business methods
+- \`domain/repositories/example.repository.[ext]\` — the repository interface with findById, save, delete
+- \`application/commands/create-example/create-example.command.[ext]\` — command DTO
+- \`application/commands/create-example/create-example.handler.[ext]\` — command handler using the repository interface
+- \`infrastructure/repositories/example.repository.impl.[ext]\` — stub implementation of the repository interface
+- \`presentation/controllers/example.controller.[ext]\` — one GET and one POST endpoint calling the command handler
+- Each \`index.[ext]\` — barrel file re-exporting the layer's public API
+
+### hexagonal
+\`\`\`
+src/
+  core/
+    domain/            ← entities, value objects, domain events
+    ports/
+      inbound/         ← use case interfaces (driving ports)
+      outbound/        ← repository + external service interfaces (driven ports)
+    services/          ← application services implementing inbound ports
+  adapters/
+    inbound/
+      http/            ← REST controllers, GraphQL resolvers
+      cli/             ← CLI adapters
+    outbound/
+      persistence/     ← DB adapters implementing outbound ports
+      external/        ← third-party adapters (email, payment, etc.)
+\`\`\`
+
+Generate: sample entity, one inbound port interface, one outbound port interface, one application service, one HTTP adapter, one persistence adapter.
+
+### cqrs
+\`\`\`
+src/
+  commands/
+    [feature]/
+      [feature].command.[ext]
+      [feature].handler.[ext]
+  queries/
+    [feature]/
+      [feature].query.[ext]
+      [feature].handler.[ext]
+  events/
+    [feature]/
+      [feature].event.[ext]
+  aggregates/          ← domain aggregates maintaining consistency boundaries
+  projections/         ← read-model projections (denormalised views)
+  infrastructure/
+    event-store/       ← event persistence
+    read-store/        ← query-optimised read models
+\`\`\`
+
+Generate: sample command + handler, sample query + handler, sample event, sample aggregate with command handling.
+
+### event-driven
+\`\`\`
+src/
+  events/
+    types/             ← event type definitions / contracts
+    handlers/          ← event handlers
+    publishers/        ← event publishers / emitters
+    bus/               ← event bus configuration
+  commands/
+    types/
+    handlers/
+  sagas/               ← long-running process managers / choreography
+  services/            ← domain services
+\`\`\`
+
+Generate: sample event type, publisher, handler, and a simple saga skeleton.
+
+### repository
+\`\`\`
+src/
+  models/              ← domain models / entities
+  repositories/
+    interfaces/        ← repository contracts
+    implementations/   ← concrete repository implementations
+  services/            ← business logic services using repositories
+  controllers/         ← API handlers using services
+\`\`\`
+
+### mvc
+\`\`\`
+src/
+  models/              ← data models
+  views/               ← response formatters / serialisers / templates
+  controllers/         ← request handlers
+  middleware/          ← cross-cutting concerns
+  routes/              ← route definitions
+\`\`\`
+
+### microservices
+\`\`\`
+services/
+  [service-name]/
+    src/
+      api/             ← REST/gRPC endpoints
+      handlers/        ← message/event handlers
+      domain/          ← service-local domain model
+    package.json / pyproject.toml / etc.
+shared/
+  events/              ← shared event contracts (the anti-corruption layer)
+  types/               ← shared primitive types
+  proto/               ← protobuf definitions (if gRPC)
+\`\`\`
+
+---
+
+## Step 5 — Write the files
+
+Use your file tools to create all the folders and files described above. Do NOT overwrite files that already have meaningful content — only create files that do not yet exist or are empty.
+
+For each file, write idiomatic, framework-aware code:
+- **TypeScript/NestJS**: use decorators (@Controller, @Injectable, @Module), proper DI, class-based
+- **TypeScript/Express**: use router functions, middleware pattern, no decorators
+- **TypeScript/React**: use hooks and component patterns for presentation layer
+- **TypeScript/Next.js**: use App Router conventions (Server Components, Route Handlers)
+- **Python/Django**: use class-based views, Django ORM patterns, serializers
+- **Python/FastAPI**: use Pydantic models, dependency injection, async handlers
+- **Python/Flask**: use Blueprints, Flask-SQLAlchemy patterns
+- **Java/Spring Boot**: use @Service, @Repository, @RestController, Spring DI
+- **PHP/Laravel**: use Eloquent, Service Providers, Repository pattern with interfaces
+- **Go**: use interfaces, struct embedding, idiomatic error handling
+- **Ruby/Rails**: use ActiveRecord, concerns, service objects
+
+---
+
+## Step 6 — Scaffold summary
+
+After creating all files, print a summary:
+
+\`\`\`
+✓ Scaffold applied — [pattern] on [language] ([framework])
+
+Created:
+  src/domain/entities/example.entity.ts
+  src/domain/repositories/example.repository.ts
+  src/application/commands/create-example/create-example.command.ts
+  ... (list every file created)
+
+Architecture rules enforced:
+  ✓ Domain layer has zero framework dependencies
+  ✓ Repository interfaces live in domain (not infrastructure)
+  ✓ Application layer depends only on domain interfaces
+  ✓ Infrastructure implements domain interfaces
+  ✓ Presentation depends only on application layer
+
+Next steps:
+  1. Replace the example entity with your actual domain model
+  2. Run /aaid-architecture to generate the full architecture document
+  3. Run /aaid-pattern-audit any time to check alignment
+\`\`\`
+
+Then save the summary to **\`aaid_artifacts/planning/scaffold.md\`**.`
+}
+
+function patternAuditCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Principal Software Architect auditing the **${opts.projectName}** (${opts.stack}) codebase for alignment with its target architecture pattern.
+
+---
+
+## Step 1 — Read configuration
+
+Read \`aaid.config.yaml\` to retrieve:
+- \`project.language\` — primary language
+- \`project.framework\` — framework in use
+- \`project.patterns\` — the target architecture pattern(s)
+
+If no patterns are set, ask: **"Which architecture pattern should I audit against? (clean-architecture | hexagonal | cqrs | event-driven | repository | mvc | microservices)"**
+
+---
+
+## Step 2 — Scan the codebase
+
+Read the following to understand the actual structure:
+1. Full directory tree of \`src/\` (or project root for non-src projects)
+2. Sample files from each top-level folder — read enough to understand naming conventions, import patterns, and responsibility distribution
+3. Key entry points: \`main.ts\`, \`app.ts\`, \`index.ts\`, \`app.py\`, \`main.py\`, etc.
+4. Any existing architecture documentation in \`aaid_artifacts/planning/\`
+
+---
+
+## Step 3 — Analyse alignment
+
+For the target pattern, run these checks. Score each dimension 0–10.
+
+### Layer structure (0–10)
+- Do the folder names correspond to the expected layers of the target pattern?
+- Are all expected layers present?
+- Are there any unexpected folders that don't fit the pattern?
+
+Expected layers per pattern:
+- **clean-architecture**: domain, application, infrastructure, presentation
+- **hexagonal**: core (domain + ports), adapters (inbound + outbound)
+- **cqrs**: commands, queries, events, aggregates, projections
+- **event-driven**: events, handlers, publishers, commands, sagas
+- **repository**: models, repositories, services, controllers
+- **mvc**: models, views, controllers, routes, middleware
+- **microservices**: per-service dirs + shared contracts
+
+### Dependency direction (0–10)
+Read import statements in each layer and check:
+- Does the domain layer import from infrastructure, framework, or external libs? (violation)
+- Does the application layer import directly from infrastructure concrete classes? (violation)
+- Does any layer skip layers (e.g., controller calling repository directly)? (violation)
+- Do all dependencies point inward (toward domain) or toward abstractions?
+
+List every import violation found with file path and line.
+
+### Abstraction at boundaries (0–10)
+- Are repository boundaries defined as interfaces/abstract classes, not concrete classes?
+- Are external service dependencies hidden behind interfaces?
+- Is there a clear anti-corruption layer for external data formats?
+
+### Single responsibility (0–10)
+Identify files that likely violate single responsibility:
+- Files over 300 lines — list them
+- Classes/modules with more than 5 public methods that span multiple concerns
+- Files with mixed responsibilities (e.g., a service that also does HTTP response formatting)
+
+### Naming conventions (0–10)
+- Do filenames follow the pattern's conventions? (e.g., \`.entity.ts\`, \`.handler.ts\`, \`.repository.ts\`, \`.controller.ts\`)
+- Are naming conventions consistent across the codebase?
+- Does the naming reveal intent without needing to open the file?
+
+### Business logic leakage (0–10)
+- Is business logic found inside controllers, request handlers, or route files?
+- Are there complex conditionals or domain calculations in the presentation layer?
+- Are there raw SQL queries or ORM calls outside the infrastructure layer?
+
+---
+
+## Step 4 — Produce the audit report
+
+Output the report in this format:
+
+\`\`\`
+# Pattern Audit — [pattern] — [date]
+
+## Project: [name] ([language] / [framework])
+## Target pattern: [pattern]
+
+---
+
+## Overall Alignment Score: [X]/100
+
+| Dimension              | Score | Status |
+|---|---|---|
+| Layer structure        | X/10  | ✓ / ⚠ / ✗ |
+| Dependency direction   | X/10  | ✓ / ⚠ / ✗ |
+| Abstraction boundaries | X/10  | ✓ / ⚠ / ✗ |
+| Single responsibility  | X/10  | ✓ / ⚠ / ✗ |
+| Naming conventions     | X/10  | ✓ / ⚠ / ✗ |
+| Business logic leakage | X/10  | ✓ / ⚠ / ✗ |
+
+---
+
+## What's Well-Aligned
+[specific files and patterns that correctly follow the target pattern — be concrete]
+
+---
+
+## Violations Found
+
+### Critical (breaks the pattern fundamentally)
+- [file:line] — [what the violation is] — [why it matters]
+
+### Warnings (weakens the pattern)
+- [file:line] — [what the issue is] — [recommended fix]
+
+### Minor (convention / consistency)
+- [file:line] — [what to improve]
+
+---
+
+## Missing Pieces
+[Layers or abstractions that the target pattern requires but don't exist yet]
+- ✗ [missing layer/concept] — [why it's needed] — [what to create]
+
+---
+
+## Migration Roadmap
+
+Ordered steps to reach full pattern alignment. Each step is independent enough to be a single PR.
+
+### Step 1 — [title] (Priority: Critical / High / Medium)
+[What to do, which files to move/create/refactor, expected outcome]
+
+### Step 2 — [title]
+...
+
+---
+
+## Architecture Rules (for future enforcement)
+[Extract 4–6 concrete rules that can be checked mechanically]
+Example: "No import from infrastructure in domain files"
+Example: "All repository access must go through an interface, not a concrete class"
+\`\`\`
+
+---
+
+## Step 5 — Save
+
+Write the complete audit report to **\`aaid_artifacts/planning/pattern-audit.md\`**.
+
+Confirm: \`✓ Pattern audit saved → aaid_artifacts/planning/pattern-audit.md\`
+
+Then suggest:
+- Run \`/aaid-scaffold\` to apply the missing layer structure
+- Run \`/aaid-architecture\` to update the architecture document to reflect the target pattern
+- Use the Migration Roadmap as input to \`/aaid-backlog\` to create stories for each step`
+}
+
 // ─── Generator ───────────────────────────────────────────────────────────────
 
 const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) => string }> = [
   { name: 'aaid-help',                template: helpCommand },
+  { name: 'aaid-chat',                template: chatCommand },
+  { name: 'aaid-publish',             template: publishCommand },
+  { name: 'aaid-scaffold',            template: scaffoldCommand },
+  { name: 'aaid-pattern-audit',       template: patternAuditCommand },
   { name: 'aaid-requirements',        template: requirementsCommand },
   { name: 'aaid-brd',                 template: brdCommand },
   { name: 'aaid-prd',                 template: prdCommand },
   { name: 'aaid-backlog',             template: backlogCommand },
   { name: 'aaid-competitor-analysis', template: competitorAnalysisCommand },
   { name: 'aaid-gtm',                 template: gtmCommand },
+  { name: 'aaid-marketing',           template: marketingCommand },
   { name: 'aaid-architecture',        template: architectureCommand },
   { name: 'aaid-migrate',             template: migrateCommand },
   { name: 'aaid-dev-story',           template: devStoryCommand },
@@ -1365,6 +2737,7 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-threat-model',        template: threatModelCommand },
   { name: 'aaid-generate-docs',       template: generateDocsCommand },
   { name: 'aaid-devops',              template: devopsCommand },
+  { name: 'aaid-k8s',                 template: k8sCommand },
   { name: 'aaid-debug',               template: debugCommand },
   { name: 'aaid-explain-code',        template: explainCodeCommand },
 ]

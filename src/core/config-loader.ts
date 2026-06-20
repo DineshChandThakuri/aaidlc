@@ -1,6 +1,6 @@
 import { cosmiconfig } from 'cosmiconfig'
 import { z } from 'zod'
-import type { AaidConfig, StackType, SeverityLevel, AIProvider } from '../types/config.types.js'
+import type { AaidConfig, LanguageType, FrameworkType, SeverityLevel, AIProvider } from '../types/config.types.js'
 
 const gateConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -10,7 +10,8 @@ const gateConfigSchema = z.object({
 const configSchema = z.object({
   project: z.object({
     name: z.string().min(1),
-    stack: z.enum(['typescript', 'react', 'vue', 'python', 'laravel', 'java'] as [StackType, ...StackType[]]),
+    language: z.enum(['typescript', 'python', 'java', 'php', 'go', 'csharp', 'ruby', 'rust'] as [LanguageType, ...LanguageType[]]),
+    framework: z.enum(['react','nextjs','vue','nuxt','angular','svelte','nestjs','express','fastify','django','fastapi','flask','spring-boot','quarkus','laravel','symfony','gin','echo','fiber','aspnet-core','rails','axum','actix','none'] as [FrameworkType, ...FrameworkType[]]).default('none'),
     patterns: z.array(z.string()).default([]),
   }),
   agents: z.object({

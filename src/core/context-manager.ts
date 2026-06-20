@@ -69,10 +69,14 @@ export class ContextManager {
     return {
       project: {
         name:     config.project.name,
-        stack:    config.project.stack,
+        stack:    config.project.framework && config.project.framework !== 'none'
+          ? `${config.project.language} (${config.project.framework})`
+          : config.project.language,
         patterns: config.project.patterns,
         standards: {
-          stack: config.project.stack,
+          stack: config.project.framework && config.project.framework !== 'none'
+            ? `${config.project.language} (${config.project.framework})`
+            : config.project.language,
           rules: {},
           banned: [],
         },

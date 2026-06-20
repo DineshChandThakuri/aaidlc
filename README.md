@@ -208,14 +208,19 @@ your-project/
 │   └── state.json                 ← Phase & sprint state tracker (gitignored)
 │
 ├── .claude/
-│   └── commands/                  ← Claude Code slash commands (18 files)
+│   └── commands/                  ← Claude Code slash commands (24 files)
 │       ├── aaid-help.md
+│       ├── aaid-chat.md
+│       ├── aaid-publish.md
+│       ├── aaid-scaffold.md
+│       ├── aaid-pattern-audit.md
 │       ├── aaid-requirements.md
 │       ├── aaid-brd.md
 │       ├── aaid-prd.md
 │       ├── aaid-backlog.md
 │       ├── aaid-competitor-analysis.md
 │       ├── aaid-gtm.md
+│       ├── aaid-marketing.md
 │       ├── aaid-architecture.md
 │       ├── aaid-migrate.md
 │       ├── aaid-write-story.md
@@ -225,6 +230,7 @@ your-project/
 │       ├── aaid-threat-model.md
 │       ├── aaid-generate-docs.md
 │       ├── aaid-devops.md
+│       ├── aaid-k8s.md
 │       ├── aaid-debug.md
 │       └── aaid-explain-code.md
 │
@@ -250,6 +256,12 @@ your-project/
     │
     ├── docs/                      ← AI-generated documentation
     │   └── api-reference.md       ← Detailed API reference
+    │
+    ├── templates/                 ← HTML templates for /aaid-publish
+    │   └── default.html           ← Default template (replace with your branding)
+    │
+    ├── exports/                   ← Published HTML documents (print to PDF)
+    │   └── requirements.html
     │
     └── implementation/
         └── 2026-06-16/            ← Dated folders per implementation session
@@ -420,7 +432,7 @@ aaid skill gtm "product name"                     # GTM strategy
 
 ## Chat Mode — Slash Commands
 
-After `npx aaidlc init`, 18 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
+After `npx aaidlc init`, 24 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
 
 **No API key required** — chat mode works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app.
 
@@ -431,6 +443,7 @@ After `npx aaidlc init`, 18 slash commands are generated inside `.claude/command
 | Command | When to use | What it produces |
 |---|---|---|
 | `/aaid-help` | Any time you need a quick command reference | Full command list with descriptions and recommended flow |
+| `/aaid-chat` | Open a grounded conversation with a specialist — pick from PM, Architect, Developer, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — each loads your project context and responds in character | No file saved (conversational) |
 | `/aaid-migrate` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all three planning artifacts | `requirements.md`, `architecture.md`, `backlog.md` |
 | `/aaid-requirements` | New project — interview-driven product requirements | `aaid_artifacts/planning/requirements.md` |
 | `/aaid-brd` | Business Requirements Document — stakeholders, objectives, scope, risks | `aaid_artifacts/planning/brd.md` |
@@ -438,16 +451,42 @@ After `npx aaidlc init`, 18 slash commands are generated inside `.claude/command
 | `/aaid-backlog` | Full product backlog with epics, stories, and story points | `aaid_artifacts/planning/backlog.md` |
 | `/aaid-competitor-analysis` | Market landscape, competitor comparison, positioning | `aaid_artifacts/planning/competitor-analysis.md` |
 | `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases | `aaid_artifacts/planning/gtm.md` |
+| `/aaid-marketing` | Full marketing content pack — positioning statement, landing page hero copy, Product Hunt kit, 3-email launch sequence, social posts (LinkedIn/Twitter/X/Reddit), 5 SEO content briefs, 4-week content calendar, messaging cheat sheet | `aaid_artifacts/planning/marketing.md` |
 | `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | `aaid_artifacts/planning/architecture.md` |
+| `/aaid-scaffold` | Apply a design pattern layer (clean-architecture, hexagonal, CQRS, event-driven, etc.) on top of your project — guides empty projects through official CLI first | `aaid_artifacts/planning/scaffold.md` |
+| `/aaid-pattern-audit` | Audit existing codebase against its target architecture — scores 6 dimensions, lists violations with file + line, produces migration roadmap | `aaid_artifacts/planning/pattern-audit.md` |
 | `/aaid-write-story` | Write a single user story card with acceptance criteria | `aaid_artifacts/tracking/stories/[ID].md` |
 | `/aaid-dev-story` | Implement a story — generates source file + test file + implementation record | Saved to your source paths |
 | `/aaid-generate-tests` | Generate a complete test suite for an existing source file | Saved to test path |
 | `/aaid-review-code` | PR-style code review — inline comments, scores, verdict | `aaid_artifacts/implementation/[date]/code-review.md` |
 | `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | `aaid_artifacts/planning/threat-model.md` |
 | `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING, high-level project overview, or component deep-dives — pick A–G | Multiple files |
-| `/aaid-devops` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example | Infrastructure files |
+| `/aaid-devops` | CI/CD pipeline (GitHub Actions) with real deploy steps per target (Fly.io/Railway/AWS ECS/K8s/DigitalOcean/Render/VPS), Dockerfile, docker-compose, .env.example, branch protection guidance | Infrastructure files |
+| `/aaid-k8s` | Full Kubernetes manifest set — Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml | `k8s/` directory |
 | `/aaid-debug` | Structured root cause analysis for an error or bug | `aaid_artifacts/implementation/[date]/debug-report.md` |
 | `/aaid-explain-code` | Step-by-step explanation of any code section — no file saved | Chat response only |
+| `/aaid-publish` | Convert any artifact markdown to a formatted HTML document ready to print as PDF — default template, custom style, or your own template | `aaid_artifacts/exports/[filename].html` |
+
+### Recommended Starting Flows
+
+**New project (greenfield):**
+```
+/aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
+```
+
+**Existing / legacy project:**
+```
+/aaid-migrate → /aaid-pattern-audit → /aaid-dev-story (new features)
+```
+
+**Launch preparation:**
+```
+/aaid-gtm → /aaid-marketing → /aaid-devops → /aaid-generate-docs
+```
+
+**Not sure where to start?** Run `/aaid-chat` and pick a specialist — they'll read your project context and help you figure out the next step.
+
+---
 
 ### How slash commands work
 
@@ -470,7 +509,11 @@ Then it generates the source file, test file, and implementation record — and 
 ```yaml
 project:
   name: "my-project"
-  stack: typescript       # typescript | react | vue | python | laravel | java
+  language: typescript    # typescript | python | java | php | go | csharp | ruby | rust
+  framework: nextjs       # react | nextjs | vue | nuxt | angular | svelte | nestjs | express
+                          # fastify | django | fastapi | flask | spring-boot | quarkus
+                          # laravel | symfony | gin | echo | fiber | aspnet-core | rails
+                          # axum | actix | none
   patterns:
     - clean-architecture  # applied by all agents as the design standard
     - repository          # additional pattern for code generation
@@ -610,16 +653,18 @@ Runs after the development phase. Checks your actual source files.
 | Banned patterns | Language-specific anti-patterns: `: any`, `@ts-ignore`, `eval()`, `dangerouslySetInnerHTML`, `v-html`, `SELECT *` | High |
 | N+1 queries | Detects database query calls inside loop constructs | High |
 
-**Banned patterns by stack:**
+**Banned patterns by language:**
 
-| Stack | Banned |
+| Language | Banned |
 |---|---|
-| TypeScript | `: any`, `@ts-ignore`, `eval()`, `SELECT *` |
-| React | `: any`, `dangerouslySetInnerHTML`, `eval()` |
-| Vue | `: any`, `v-html=`, `eval()` |
+| TypeScript | `: any`, `@ts-ignore`, `eval()`, `dangerouslySetInnerHTML`, `v-html=`, `SELECT *` |
 | Python | `eval()`, `exec()`, `print()` in production code, `SELECT *` |
-| Laravel | SQL string concatenation with variables, `eval()`, `SELECT *` |
+| PHP | SQL string concatenation with variables, `eval()`, `SELECT *` |
 | Java | `System.out.print`, `Runtime.exec()`, `SELECT *` |
+| Go | `fmt.Print` in production code, `os/exec` without validation, `SELECT *` |
+| Ruby | `eval()`, `send()` with user input, `SELECT *` |
+| Rust | `unsafe {}` blocks without comment justification, `unwrap()` in production paths |
+| C# | `Console.Write` in production code, raw SQL string concat, `SELECT *` |
 
 ### Gate 3 — Test Coverage
 
@@ -650,14 +695,18 @@ Runs after the security phase. Three independent tiers.
 
 ## Supported Stacks
 
-| Stack | Linter | Test runner | Dependency audit |
+Gate tooling is keyed on **language**. Framework (React, NestJS, Django, etc.) adds context to agent prompts but does not change which tools run.
+
+| Language | Linter | Test runner | Dependency audit |
 |---|---|---|---|
 | TypeScript | ESLint + @typescript-eslint | Jest / Vitest | npm audit |
-| React | ESLint + @typescript-eslint | Jest + React Testing Library | npm audit |
-| Vue | ESLint + @typescript-eslint | Vitest + Vue Test Utils | npm audit |
 | Python | Ruff | pytest | pip-audit |
-| Laravel | PHP CS Fixer / phpcs | PHPUnit + Pest | composer audit |
-| Java | Checkstyle | JUnit 5 + Mockito | OWASP Dependency Check |
+| PHP | phpcs (PHP_CodeSniffer) | PHPUnit + Pest | composer audit |
+| Java | Checkstyle | JUnit 5 + Mockito | OWASP Dependency Check (mvn) |
+| Go | golangci-lint | go test | govulncheck |
+| Ruby | RuboCop | RSpec | bundler-audit |
+| Rust | cargo clippy | cargo test | cargo audit |
+| C# | dotnet format | dotnet test | dotnet list package --vulnerable |
 
 ---
 

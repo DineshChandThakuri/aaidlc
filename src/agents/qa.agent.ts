@@ -1,31 +1,34 @@
 import { BaseAgent } from './base.agent.js'
 import type { ContextEnvelope } from '../types/agent.types.js'
-import type { AgentName, StackType } from '../types/config.types.js'
+import type { AgentName, LanguageType } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 
 export class QaAgent extends BaseAgent {
   readonly name: AgentName = 'qa'
   readonly role = 'QA Engineer'
 
-  private testFrameworkFor(stack: StackType): string {
-    const map: Record<StackType, string> = {
+  private testFrameworkFor(language: LanguageType): string {
+    const map: Record<LanguageType, string> = {
       typescript: 'Jest (or Vitest) with ts-jest / @vitest/coverage-v8',
-      react:      'Vitest + React Testing Library (@testing-library/react) for component tests; Playwright for E2E',
-      vue:        'Vitest + @testing-library/vue for component tests; Playwright for E2E',
       python:     'pytest with pytest-cov for coverage, pytest-mock for mocking, httpx for HTTP integration tests',
-      laravel:    'PHPUnit (built-in) plus Pest PHP as a prettier syntax layer; Laravel Dusk for browser E2E tests',
       java:       'JUnit 5 (@Test, @ParameterizedTest) with Mockito for mocking, AssertJ for assertions, Testcontainers for integration tests',
+      php:        'PHPUnit (built-in) plus Pest PHP as a prettier syntax layer; Laravel Dusk for browser E2E tests',
+      go:         'go test with testify for assertions; httptest for HTTP integration tests',
+      csharp:     'xUnit with Moq for mocking, FluentAssertions for assertions, Testcontainers for integration tests',
+      ruby:       'RSpec with FactoryBot for fixtures, Shoulda Matchers for Rails-specific assertions',
+      rust:       'cargo test with assert macros; mockall for mocking async traits',
     }
-    return map[stack] ?? 'Jest'
+    return map[language]
   }
 
   buildSystemPrompt(context: ContextEnvelope): string {
     const priorContext = this.contextManager.buildAgentContext(context, 'qa')
-    const stack = this.config.project.stack
+    const stack = stackLabel(this.config)
     const projectName = this.config.project.name
     const minCoverage = this.config.gates.test_coverage.minimum_coverage
     const requireUnit = this.config.gates.test_coverage.require_unit_tests
     const requireIntegration = this.config.gates.test_coverage.require_integration_tests
-    const framework = this.testFrameworkFor(stack)
+    const framework = this.testFrameworkFor(this.config.project.language)
 
     return `You are a QA Engineer responsible for the complete test suite for the project "${projectName}" (stack: ${stack}).
 

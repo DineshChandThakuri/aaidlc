@@ -8,7 +8,7 @@ import { ArtifactManager } from '../../core/artifact-manager.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
 import { generateClaudeCommands } from '../../core/command-generator.js'
 import { logger } from '../../core/logger.js'
-import type { StackType, DesignPattern, AIProvider } from '../../types/config.types.js'
+import type { LanguageType, FrameworkType, DesignPattern, AIProvider } from '../../types/config.types.js'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -16,12 +16,68 @@ import type { StackType, DesignPattern, AIProvider } from '../../types/config.ty
 
 interface InitAnswers {
   projectName: string
-  stack: StackType
+  language: LanguageType
+  framework: FrameworkType
   patterns: DesignPattern[]
   provider: AIProvider
   model: string
   apiKeyEnv: string
   baseUrl: string
+  installHook: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Framework choices
+// ---------------------------------------------------------------------------
+
+const FRAMEWORK_CHOICES: Record<LanguageType, Array<{ name: string; value: FrameworkType }>> = {
+  typescript: [
+    { name: 'React',      value: 'react'    },
+    { name: 'Next.js',    value: 'nextjs'   },
+    { name: 'Vue',        value: 'vue'      },
+    { name: 'Nuxt',       value: 'nuxt'     },
+    { name: 'Angular',    value: 'angular'  },
+    { name: 'Svelte',     value: 'svelte'   },
+    { name: 'NestJS',     value: 'nestjs'   },
+    { name: 'Express',    value: 'express'  },
+    { name: 'Fastify',    value: 'fastify'  },
+    { name: 'None / plain TypeScript', value: 'none' },
+  ],
+  python: [
+    { name: 'Django',     value: 'django'   },
+    { name: 'FastAPI',    value: 'fastapi'  },
+    { name: 'Flask',      value: 'flask'    },
+    { name: 'None / plain Python', value: 'none' },
+  ],
+  java: [
+    { name: 'Spring Boot', value: 'spring-boot' },
+    { name: 'Quarkus',     value: 'quarkus'     },
+    { name: 'None / plain Java', value: 'none'  },
+  ],
+  php: [
+    { name: 'Laravel',     value: 'laravel'  },
+    { name: 'Symfony',     value: 'symfony'  },
+    { name: 'None / plain PHP', value: 'none' },
+  ],
+  go: [
+    { name: 'Gin',         value: 'gin'      },
+    { name: 'Echo',        value: 'echo'     },
+    { name: 'Fiber',       value: 'fiber'    },
+    { name: 'None / plain Go', value: 'none' },
+  ],
+  csharp: [
+    { name: 'ASP.NET Core', value: 'aspnet-core' },
+    { name: 'None / plain C#', value: 'none'      },
+  ],
+  ruby: [
+    { name: 'Rails',       value: 'rails'    },
+    { name: 'None / plain Ruby', value: 'none' },
+  ],
+  rust: [
+    { name: 'Axum',        value: 'axum'     },
+    { name: 'Actix',       value: 'actix'    },
+    { name: 'None / plain Rust', value: 'none' },
+  ],
 }
 
 // ---------------------------------------------------------------------------
@@ -50,6 +106,29 @@ function defaultApiKeyEnv(provider: AIProvider): string {
 // Helpers
 // ---------------------------------------------------------------------------
 
+async function installPreCommitHook(projectRoot: string): Promise<boolean> {
+  const hooksDir = path.join(projectRoot, '.git', 'hooks')
+  if (!(await fs.pathExists(hooksDir))) return false
+  const hookPath = path.join(hooksDir, 'pre-commit')
+  const hookContent = [
+    '#!/bin/sh',
+    '# aaid pre-commit: scan staged files only (fast incremental check)',
+    '# Git hooks run in a minimal shell — npm global bin may not be in PATH.',
+    '# Add the npm global prefix bin so aaid is always findable.',
+    'NPM_PREFIX="$(npm config get prefix 2>/dev/null)"',
+    'export PATH="$NPM_PREFIX/bin:$PATH"',
+    'if command -v aaid >/dev/null 2>&1; then',
+    '  aaid gate run code-standards --staged && aaid gate run security-scan --staged',
+    'else',
+    '  echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"',
+    '  npx --yes aaidlc gate run code-standards --staged && npx --yes aaidlc gate run security-scan --staged',
+    'fi',
+    '',
+  ].join('\n')
+  await fs.outputFile(hookPath, hookContent, { mode: 0o755 })
+  return true
+}
+
 async function ensureGitignore(projectRoot: string): Promise<void> {
   const gitignorePath = path.join(projectRoot, '.gitignore')
   const entry = '.aaid/state.json'
@@ -72,7 +151,8 @@ function buildConfigYaml(answers: InitAnswers): string {
   const baseUrlLine = answers.baseUrl ? `\n  base_url: "${answers.baseUrl}"` : ''
   return `project:
   name: "${answers.projectName}"
-  stack: "${answers.stack}"
+  language: "${answers.language}"
+  framework: "${answers.framework}"
   patterns:
 ${patterns || '    - clean-architecture'}
 
@@ -193,10 +273,26 @@ export function registerInitCommand(program: Command): void {
         },
         {
           type: 'list',
-          name: 'stack',
-          message: 'Primary stack:',
-          choices: ['typescript', 'react', 'vue', 'python', 'laravel', 'java'],
+          name: 'language',
+          message: 'Primary language:',
+          choices: [
+            { name: 'TypeScript', value: 'typescript' },
+            { name: 'Python',     value: 'python'     },
+            { name: 'Java',       value: 'java'       },
+            { name: 'PHP',        value: 'php'        },
+            { name: 'Go',         value: 'go'         },
+            { name: 'C#',         value: 'csharp'     },
+            { name: 'Ruby',       value: 'ruby'       },
+            { name: 'Rust',       value: 'rust'       },
+          ],
           default: 'typescript',
+        },
+        {
+          type: 'list',
+          name: 'framework',
+          message: 'Framework:',
+          choices: (a: Partial<InitAnswers>) => FRAMEWORK_CHOICES[a.language ?? 'typescript'],
+          default: (a: Partial<InitAnswers>) => FRAMEWORK_CHOICES[a.language ?? 'typescript'][0].value,
         },
         {
           type: 'checkbox',
@@ -253,6 +349,12 @@ export function registerInitCommand(program: Command): void {
           default: 'http://localhost:11434/v1',
           when: (a: Partial<InitAnswers>) => a.provider === 'openai-compatible',
         },
+        {
+          type: 'confirm',
+          name: 'installHook',
+          message: 'Install git pre-commit hook? (runs code-standards + security-scan on staged files before each commit)',
+          default: true,
+        },
       ])
 
       // ----------------------------------------------------------------
@@ -292,6 +394,7 @@ export function registerInitCommand(program: Command): void {
         spinner.start('Creating aaid_artifacts/ structure…')
         const artifactManager = new ArtifactManager(projectRoot)
         await artifactManager.ensureStructure()
+        await artifactManager.writeDefaultTemplate()
         spinner.succeed('aaid_artifacts/ structure created')
 
         // ----------------------------------------------------------------
@@ -311,12 +414,25 @@ export function registerInitCommand(program: Command): void {
         spinner.succeed('.gitignore updated')
 
         // ----------------------------------------------------------------
-        // 9. Generate .claude/commands/ slash commands
+        // 9. Install pre-commit hook (optional)
+        // ----------------------------------------------------------------
+        if (answers.installHook) {
+          spinner.start('Installing pre-commit hook…')
+          const installed = await installPreCommitHook(projectRoot)
+          if (installed) {
+            spinner.succeed('Pre-commit hook installed (.git/hooks/pre-commit)')
+          } else {
+            spinner.warn('No .git/hooks/ directory found — skipping pre-commit hook (not a git repo?)')
+          }
+        }
+
+        // ----------------------------------------------------------------
+        // 10. Generate .claude/commands/ slash commands
         // ----------------------------------------------------------------
         spinner.start('Generating Claude slash commands…')
         const written = await generateClaudeCommands(projectRoot, {
           projectName: answers.projectName,
-          stack: answers.stack,
+          stack: answers.language,
           patterns: answers.patterns,
         })
         spinner.succeed(`Generated ${written.length} Claude slash commands in .claude/commands/`)
@@ -328,7 +444,7 @@ export function registerInitCommand(program: Command): void {
           '\n' +
           chalk.bold.green('  ✓  Project initialised: ') +
           chalk.bold(answers.projectName) +
-          chalk.dim(` (${answers.stack})`) +
+          chalk.dim(` (${answers.language}${answers.framework !== 'none' ? '/' + answers.framework : ''})`) +
           '\n'
         )
 

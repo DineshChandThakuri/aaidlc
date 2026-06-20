@@ -4,6 +4,7 @@ import type { ArtifactManager } from './artifact-manager.js'
 import type { TrackingManager } from './tracking-manager.js'
 import { logger } from './logger.js'
 import type { AaidConfig } from '../types/config.types.js'
+import { stackLabel } from '../types/config.types.js'
 import type { Epic, Story, Sprint } from '../types/artifact.types.js'
 
 // ---------------------------------------------------------------------------
@@ -44,7 +45,7 @@ Your job:
 
 Project context:
 - Name: ${this.config.project.name}
-- Stack: ${this.config.project.stack}
+- Stack: ${stackLabel(this.config)}
 - Design patterns: ${this.config.project.patterns.join(', ')}
 
 OUTPUT FORMAT — respond with exactly this structure, using these exact section headers:

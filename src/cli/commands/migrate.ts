@@ -5,28 +5,33 @@ import fs from 'fs-extra'
 import { loadConfig } from '../../core/config-loader.js'
 import { createAIClient } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
-import type { AaidConfig, StackType } from '../../types/config.types.js'
+import type { AaidConfig, LanguageType } from '../../types/config.types.js'
+import { stackLabel } from '../../types/config.types.js'
 
 // ---------------------------------------------------------------------------
 // Codebase scanner — builds context text from existing project files
 // ---------------------------------------------------------------------------
 
-const MANIFEST_FILES: Partial<Record<StackType, string[]>> = {
+const MANIFEST_FILES: Partial<Record<LanguageType, string[]>> = {
   typescript: ['package.json'],
-  react:      ['package.json'],
-  vue:        ['package.json'],
   python:     ['pyproject.toml', 'setup.py', 'requirements.txt'],
-  laravel:    ['composer.json'],
+  php:        ['composer.json'],
   java:       ['pom.xml', 'build.gradle'],
+  go:         ['go.mod'],
+  ruby:       ['Gemfile'],
+  rust:       ['Cargo.toml'],
+  csharp:     ['*.csproj', '*.sln'],
 }
 
-const ENTRY_POINTS: Partial<Record<StackType, string[]>> = {
+const ENTRY_POINTS: Partial<Record<LanguageType, string[]>> = {
   typescript: ['src/index.ts', 'src/app.ts', 'src/server.ts', 'src/main.ts'],
-  react:      ['src/main.tsx', 'src/App.tsx', 'src/index.tsx'],
-  vue:        ['src/main.ts', 'src/App.vue'],
   python:     ['app.py', 'main.py', 'src/main.py', 'manage.py', 'wsgi.py'],
-  laravel:    ['routes/web.php', 'routes/api.php', 'app/Http/Kernel.php'],
+  php:        ['routes/web.php', 'routes/api.php', 'app/Http/Kernel.php'],
   java:       ['src/main/java/Application.java', 'src/main/resources/application.properties'],
+  go:         ['main.go', 'cmd/main.go'],
+  ruby:       ['config/routes.rb', 'app/controllers/application_controller.rb'],
+  rust:       ['src/main.rs', 'src/lib.rs'],
+  csharp:     ['Program.cs', 'Startup.cs'],
 }
 
 async function readFileSafe(filePath: string, maxChars = 3000): Promise<string | null> {
@@ -57,7 +62,7 @@ async function buildCodebaseSummary(root: string, config: AaidConfig): Promise<s
   const sections: string[] = []
 
   // 1. Package manifests
-  const manifests = MANIFEST_FILES[config.project.stack] ?? ['package.json']
+  const manifests = MANIFEST_FILES[config.project.language] ?? ['package.json']
   for (const mf of manifests) {
     const content = await readFileSafe(path.join(root, mf))
     if (content) {
@@ -83,7 +88,7 @@ async function buildCodebaseSummary(root: string, config: AaidConfig): Promise<s
   }
 
   // 4. Entry point files (up to 3)
-  const entryPoints = ENTRY_POINTS[config.project.stack] ?? []
+  const entryPoints = ENTRY_POINTS[config.project.language] ?? []
   let epCount = 0
   for (const ep of entryPoints) {
     if (epCount >= 3) break
@@ -102,7 +107,7 @@ async function buildCodebaseSummary(root: string, config: AaidConfig): Promise<s
 // ---------------------------------------------------------------------------
 
 function requirementsPrompt(config: AaidConfig, codebaseSummary: string): string {
-  return `You are a Principal Product Manager analyzing an existing ${config.project.stack} codebase to generate a requirements document for brownfield onboarding into aaidlc.
+  return `You are a Principal Product Manager analyzing an existing ${stackLabel(config)} codebase to generate a requirements document for brownfield onboarding into aaidlc.
 
 ## Existing Codebase Context
 
@@ -121,7 +126,7 @@ Format exactly as you would a requirements.md artifact — complete document, no
 }
 
 function architecturePrompt(config: AaidConfig, codebaseSummary: string): string {
-  return `You are a Principal Software Architect documenting the ACTUAL architecture of an existing ${config.project.stack} project for brownfield onboarding into aaidlc.
+  return `You are a Principal Software Architect documenting the ACTUAL architecture of an existing ${stackLabel(config)} project for brownfield onboarding into aaidlc.
 
 ## Existing Codebase Context
 
@@ -142,7 +147,7 @@ If the code is incomplete or you cannot infer something, state "Not determinable
 }
 
 function backlogPrompt(config: AaidConfig, codebaseSummary: string): string {
-  return `You are a Principal Scrum Master creating a migration backlog for an existing ${config.project.stack} project being onboarded into aaidlc.
+  return `You are a Principal Scrum Master creating a migration backlog for an existing ${stackLabel(config)} project being onboarded into aaidlc.
 
 ## Existing Codebase Context
 
@@ -186,7 +191,7 @@ export function registerMigrateCommand(program: Command): void {
 
       try {
         const config = await loadConfig()
-        spinner.succeed(`Config loaded — project: ${config.project.name} (${config.project.stack})`)
+        spinner.succeed(`Config loaded — project: ${config.project.name} (${stackLabel(config)})`)
 
         const projectRoot = process.cwd()
 
