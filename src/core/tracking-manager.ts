@@ -84,10 +84,14 @@ export class TrackingManager {
     })
   }
 
-  async completeSprint(sprintId: string): Promise<void> {
+  async completeSprint(sprintId: string, velocity?: number): Promise<void> {
     await this.coordinator.mutate(s => {
       const sprint = s.tracking.sprints.find(sp => sp.id === sprintId)
-      if (sprint) sprint.status = 'completed'
+      if (sprint) {
+        sprint.status      = 'completed'
+        sprint.completedAt = new Date().toISOString()
+        if (velocity !== undefined) sprint.velocity = velocity
+      }
       if (s.tracking.currentSprintId === sprintId) s.tracking.currentSprintId = null
       s.tracking.lastUpdated = new Date().toISOString()
     })

@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs-extra'
+import yaml from 'js-yaml'
 import { Command } from 'commander'
 import inquirer from 'inquirer'
 import chalk from 'chalk'
@@ -7,8 +8,10 @@ import ora from 'ora'
 import { ArtifactManager } from '../../core/artifact-manager.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
 import { generateClaudeCommands } from '../../core/command-generator.js'
+import { writeLiveContext } from '../../core/context-writer.js'
+import { loadConfig } from '../../core/config-loader.js'
 import { logger } from '../../core/logger.js'
-import type { LanguageType, FrameworkType, DesignPattern, AIProvider } from '../../types/config.types.js'
+import type { LanguageType, FrameworkType, DesignPattern, AIProvider, WorkspaceApp } from '../../types/config.types.js'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -16,8 +19,8 @@ import type { LanguageType, FrameworkType, DesignPattern, AIProvider } from '../
 
 interface InitAnswers {
   projectName: string
-  language: LanguageType
-  framework: FrameworkType
+  language?: LanguageType   // undefined in workspace mode
+  framework?: FrameworkType // undefined in workspace mode
   patterns: DesignPattern[]
   provider: AIProvider
   model: string
@@ -103,29 +106,206 @@ function defaultApiKeyEnv(provider: AIProvider): string {
 }
 
 // ---------------------------------------------------------------------------
+// Workspace wizard
+// ---------------------------------------------------------------------------
+
+const LANGUAGE_CHOICES = [
+  { name: 'TypeScript', value: 'typescript' as LanguageType },
+  { name: 'Python',     value: 'python'     as LanguageType },
+  { name: 'Java',       value: 'java'       as LanguageType },
+  { name: 'PHP',        value: 'php'        as LanguageType },
+  { name: 'Go',         value: 'go'         as LanguageType },
+  { name: 'C#',         value: 'csharp'     as LanguageType },
+  { name: 'Ruby',       value: 'ruby'       as LanguageType },
+  { name: 'Rust',       value: 'rust'       as LanguageType },
+]
+
+async function collectApps(): Promise<WorkspaceApp[]> {
+  const apps: WorkspaceApp[] = []
+  let addAnother = true
+
+  while (addAnother) {
+    const idx = apps.length + 1
+    process.stdout.write(chalk.dim(`\n  — App / service #${idx} —\n`))
+
+    const { name, appPath, language } = await inquirer.prompt<{ name: string; appPath: string; language: LanguageType }>([
+      {
+        type: 'input',
+        name: 'name',
+        message: 'App name (e.g. frontend, auth-service, api):',
+        validate: (v: string) => {
+          if (!v.trim()) return 'Name is required'
+          if (apps.some(a => a.name === v.trim())) return 'An app with that name already exists'
+          return true
+        },
+      },
+      {
+        type: 'input',
+        name: 'appPath',
+        message: 'Relative path from workspace root (e.g. ./frontend, ./apps/web):',
+        default: `./${idx === 1 ? 'frontend' : 'service-' + idx}`,
+        validate: (v: string) => v.trim().startsWith('./') || 'Path must start with ./',
+      },
+      {
+        type: 'list',
+        name: 'language',
+        message: 'Language:',
+        choices: LANGUAGE_CHOICES,
+        default: 'typescript',
+      },
+    ])
+
+    const { framework } = await inquirer.prompt<{ framework: FrameworkType }>([
+      {
+        type: 'list',
+        name: 'framework',
+        message: 'Framework:',
+        choices: FRAMEWORK_CHOICES[language],
+        default: FRAMEWORK_CHOICES[language][0].value,
+      },
+    ])
+
+    apps.push({ name: name.trim(), path: appPath.trim(), language, framework })
+
+    const { more } = await inquirer.prompt<{ more: boolean }>([
+      {
+        type: 'confirm',
+        name: 'more',
+        message: 'Add another app/service?',
+        default: true,
+      },
+    ])
+    addAnother = more
+  }
+
+  return apps
+}
+
+function buildWorkspaceConfigYaml(answers: InitAnswers, apps: WorkspaceApp[]): string {
+  const appsYaml = apps
+    .map(a => [
+      `  - name: "${a.name}"`,
+      `    path: "${a.path}"`,
+      `    language: "${a.language}"`,
+      `    framework: "${a.framework}"`,
+    ].join('\n'))
+    .join('\n')
+
+  const patterns = answers.patterns.map(p => `    - ${p}`).join('\n')
+  const apiKeyLine = answers.apiKeyEnv ? `\n  api_key_env: "${answers.apiKeyEnv}"` : ''
+  const baseUrlLine = answers.baseUrl ? `\n  base_url: "${answers.baseUrl}"` : ''
+
+  return `workspace: true
+apps:
+${appsYaml}
+
+project:
+  name: "${answers.projectName}"
+  patterns:
+${patterns || '    - clean-architecture'}
+
+agents:
+  enabled:
+    - pm
+    - architect
+    - dev
+    - qa
+    - security
+    - reviewer
+    - docs
+    - devops
+  ai_provider: "${answers.provider}"
+  model: "${answers.model}"${apiKeyLine}${baseUrlLine}
+
+standards:
+  enforce: "strict"
+  rules: []
+
+gates:
+  maxRetries: 3
+  design_review:
+    enabled: true
+    blocking: true
+    require_adr: true
+  code_standards:
+    enabled: true
+    blocking: true
+    max_lint_errors: 0
+    max_complexity: 10
+  test_coverage:
+    enabled: true
+    blocking: true
+    minimum_coverage: 80
+    require_unit_tests: true
+    require_integration_tests: true
+  security_scan:
+    enabled: true
+    blocking: true
+    fail_on:
+      - critical
+      - high
+`
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function installPreCommitHook(projectRoot: string): Promise<boolean> {
-  const hooksDir = path.join(projectRoot, '.git', 'hooks')
-  if (!(await fs.pathExists(hooksDir))) return false
-  const hookPath = path.join(hooksDir, 'pre-commit')
-  const hookContent = [
+function buildHookContent(apps?: WorkspaceApp[]): string {
+  const header = [
     '#!/bin/sh',
     '# aaid pre-commit: scan staged files only (fast incremental check)',
     '# Git hooks run in a minimal shell — npm global bin may not be in PATH.',
-    '# Add the npm global prefix bin so aaid is always findable.',
     'NPM_PREFIX="$(npm config get prefix 2>/dev/null)"',
     'export PATH="$NPM_PREFIX/bin:$PATH"',
-    'if command -v aaid >/dev/null 2>&1; then',
-    '  aaid gate run code-standards --staged && aaid gate run security-scan --staged',
-    'else',
-    '  echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"',
-    '  npx --yes aaidlc gate run code-standards --staged && npx --yes aaidlc gate run security-scan --staged',
-    'fi',
     '',
+    'run_gates() {',
+    '  local AAID_ARGS="$1"',
+    '  if command -v aaid >/dev/null 2>&1; then',
+    '    # shellcheck disable=SC2086',
+    '    aaid gate run code-standards --staged $AAID_ARGS && aaid gate run security-scan --staged $AAID_ARGS',
+    '  else',
+    '    echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"',
+    '    # shellcheck disable=SC2086',
+    '    npx --yes aaidlc gate run code-standards --staged $AAID_ARGS && npx --yes aaidlc gate run security-scan --staged $AAID_ARGS',
+    '  fi',
+    '}',
+    '',
+  ]
+
+  if (!apps || apps.length === 0) {
+    // Single-app hook
+    return [
+      ...header,
+      'run_gates ""',
+      '',
+    ].join('\n')
+  }
+
+  // Workspace hook: route staged files to the correct app's gates
+  const appChecks = apps.flatMap(app => {
+    // Normalise path: strip leading "./" for grep matching
+    const normalised = app.path.replace(/^\.\//, '')
+    return [
+      `# ${app.name} (${app.language})`,
+      `if git diff --cached --name-only | grep -q "^${normalised}/"; then`,
+      `  run_gates "--app ${app.name}"`,
+      `fi`,
+      '',
+    ]
+  })
+
+  return [
+    ...header,
+    ...appChecks,
   ].join('\n')
-  await fs.outputFile(hookPath, hookContent, { mode: 0o755 })
+}
+
+async function installPreCommitHook(projectRoot: string, apps?: WorkspaceApp[]): Promise<boolean> {
+  const hooksDir = path.join(projectRoot, '.git', 'hooks')
+  if (!(await fs.pathExists(hooksDir))) return false
+  const hookPath = path.join(hooksDir, 'pre-commit')
+  await fs.outputFile(hookPath, buildHookContent(apps), { mode: 0o755 })
   return true
 }
 
@@ -237,8 +417,106 @@ export function registerInitCommand(program: Command): void {
   program
     .command('init')
     .description('Scaffold a new aaid project in the current directory')
-    .action(async () => {
+    .option('--hook-only', 'Install the git pre-commit hook in the current repo without running full init (useful for legacy repos in a workspace)')
+    .option('--add-service', 'Add a new app/service to an existing workspace config')
+    .action(async (opts: { hookOnly?: boolean; addService?: boolean }) => {
       const projectRoot = process.cwd()
+
+      // ----------------------------------------------------------------
+      // --hook-only: install pre-commit hook and exit
+      // ----------------------------------------------------------------
+      if (opts.hookOnly) {
+        const spinner = ora('Installing pre-commit hook…').start()
+        // Try to load workspace apps from config if present
+        let hookApps: WorkspaceApp[] | undefined
+        try {
+          const { loadConfig } = await import('../../core/config-loader.js')
+          const cfg = await loadConfig(projectRoot)
+          if (cfg.workspace && cfg.apps) hookApps = cfg.apps
+        } catch {
+          // no config found — single-app hook
+        }
+        const installed = await installPreCommitHook(projectRoot, hookApps)
+        if (installed) {
+          const desc = hookApps
+            ? `Pre-commit hook installed (workspace-aware, ${hookApps.length} app${hookApps.length !== 1 ? 's' : ''})`
+            : 'Pre-commit hook installed (.git/hooks/pre-commit)'
+          spinner.succeed(desc)
+          process.stdout.write(
+            chalk.dim('  Tip: commit any change in this repo to trigger the hook.\n')
+          )
+        } else {
+          spinner.fail('No .git/hooks/ directory found — is this a git repository?')
+          process.exit(1)
+        }
+        return
+      }
+
+      // ----------------------------------------------------------------
+      // --add-service: append an app to an existing workspace config
+      // ----------------------------------------------------------------
+      if (opts.addService) {
+        const configPath = path.join(projectRoot, 'aaid.config.yaml')
+        if (!(await fs.pathExists(configPath))) {
+          logger.error('aaid.config.yaml not found. Run `aaid init` first.')
+          process.exit(1)
+        }
+        const raw = await fs.readFile(configPath, 'utf8')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const config = yaml.load(raw) as any
+        if (!config.workspace) {
+          logger.error('This project is not in workspace mode. Add `workspace: true` and `apps:` to aaid.config.yaml first, or run `aaid init` again.')
+          process.exit(1)
+        }
+        if (!Array.isArray(config.apps)) config.apps = []
+
+        process.stdout.write(chalk.bold.cyan('\n  Add a new app/service to this workspace\n\n'))
+        const existingNames = (config.apps as WorkspaceApp[]).map((a: WorkspaceApp) => a.name)
+        const { name, appPath, language } = await inquirer.prompt<{ name: string; appPath: string; language: LanguageType }>([
+          {
+            type: 'input',
+            name: 'name',
+            message: 'App name:',
+            validate: (v: string) => {
+              if (!v.trim()) return 'Name is required'
+              if (existingNames.includes(v.trim())) return `"${v.trim()}" already exists in this workspace`
+              return true
+            },
+          },
+          {
+            type: 'input',
+            name: 'appPath',
+            message: 'Relative path from workspace root (e.g. ./apps/billing):',
+            validate: (v: string) => v.trim().startsWith('./') || 'Path must start with ./',
+          },
+          {
+            type: 'list',
+            name: 'language',
+            message: 'Language:',
+            choices: LANGUAGE_CHOICES,
+            default: 'typescript',
+          },
+        ])
+        const { framework } = await inquirer.prompt<{ framework: FrameworkType }>([
+          {
+            type: 'list',
+            name: 'framework',
+            message: 'Framework:',
+            choices: FRAMEWORK_CHOICES[language],
+            default: FRAMEWORK_CHOICES[language][0].value,
+          },
+        ])
+
+        const newApp: WorkspaceApp = { name: name.trim(), path: appPath.trim(), language, framework }
+        config.apps.push(newApp)
+        await fs.writeFile(configPath, yaml.dump(config, { lineWidth: -1 }), 'utf8')
+        process.stdout.write(
+          chalk.bold.green(`\n  ✓  Added "${newApp.name}" (${newApp.language}/${newApp.framework}) at ${newApp.path}\n`) +
+          chalk.dim('  Run `aaid init` to regenerate slash commands for the updated workspace.\n\n')
+        )
+        return
+      }
+
       const aaidDir = path.join(projectRoot, '.aaid')
 
       // ----------------------------------------------------------------
@@ -263,6 +541,23 @@ export function registerInitCommand(program: Command): void {
       // ----------------------------------------------------------------
       // 2. Interactive prompts
       // ----------------------------------------------------------------
+
+      // Ask workspace question first so we can skip language/framework for workspace mode
+      const { isWorkspaceMode } = await inquirer.prompt<{ isWorkspaceMode: boolean }>([
+        {
+          type: 'confirm',
+          name: 'isWorkspaceMode',
+          message: 'Is this a workspace with multiple services? (one product, multiple apps or microservices)',
+          default: false,
+        },
+      ])
+
+      let workspaceApps: WorkspaceApp[] = []
+      if (isWorkspaceMode) {
+        process.stdout.write(chalk.dim('\n  Define each app/service in this workspace:\n'))
+        workspaceApps = await collectApps()
+      }
+
       const answers = await inquirer.prompt<InitAnswers>([
         {
           type: 'input',
@@ -275,17 +570,9 @@ export function registerInitCommand(program: Command): void {
           type: 'list',
           name: 'language',
           message: 'Primary language:',
-          choices: [
-            { name: 'TypeScript', value: 'typescript' },
-            { name: 'Python',     value: 'python'     },
-            { name: 'Java',       value: 'java'       },
-            { name: 'PHP',        value: 'php'        },
-            { name: 'Go',         value: 'go'         },
-            { name: 'C#',         value: 'csharp'     },
-            { name: 'Ruby',       value: 'ruby'       },
-            { name: 'Rust',       value: 'rust'       },
-          ],
+          choices: LANGUAGE_CHOICES,
           default: 'typescript',
+          when: !isWorkspaceMode,
         },
         {
           type: 'list',
@@ -293,11 +580,12 @@ export function registerInitCommand(program: Command): void {
           message: 'Framework:',
           choices: (a: Partial<InitAnswers>) => FRAMEWORK_CHOICES[a.language ?? 'typescript'],
           default: (a: Partial<InitAnswers>) => FRAMEWORK_CHOICES[a.language ?? 'typescript'][0].value,
+          when: !isWorkspaceMode,
         },
         {
           type: 'checkbox',
           name: 'patterns',
-          message: 'Primary design patterns:',
+          message: isWorkspaceMode ? 'Workspace-level design patterns:' : 'Primary design patterns:',
           choices: ['clean-architecture', 'repository', 'event-driven', 'mvc', 'microservices', 'hexagonal', 'cqrs'],
           default: ['clean-architecture'],
         },
@@ -385,7 +673,10 @@ export function registerInitCommand(program: Command): void {
         // ----------------------------------------------------------------
         spinner.start('Writing aaid.config.yaml…')
         const configPath = path.join(projectRoot, 'aaid.config.yaml')
-        await fs.writeFile(configPath, buildConfigYaml(answers), 'utf8')
+        const configContent = isWorkspaceMode
+          ? buildWorkspaceConfigYaml(answers, workspaceApps)
+          : buildConfigYaml(answers)
+        await fs.writeFile(configPath, configContent, 'utf8')
         spinner.succeed('aaid.config.yaml written')
 
         // ----------------------------------------------------------------
@@ -418,9 +709,15 @@ export function registerInitCommand(program: Command): void {
         // ----------------------------------------------------------------
         if (answers.installHook) {
           spinner.start('Installing pre-commit hook…')
-          const installed = await installPreCommitHook(projectRoot)
+          const installed = await installPreCommitHook(
+            projectRoot,
+            isWorkspaceMode ? workspaceApps : undefined,
+          )
           if (installed) {
-            spinner.succeed('Pre-commit hook installed (.git/hooks/pre-commit)')
+            const hookDesc = isWorkspaceMode
+              ? `Pre-commit hook installed (workspace-aware — routes per app)`
+              : `Pre-commit hook installed (.git/hooks/pre-commit)`
+            spinner.succeed(hookDesc)
           } else {
             spinner.warn('No .git/hooks/ directory found — skipping pre-commit hook (not a git repo?)')
           }
@@ -430,23 +727,35 @@ export function registerInitCommand(program: Command): void {
         // 10. Generate .claude/commands/ slash commands
         // ----------------------------------------------------------------
         spinner.start('Generating Claude slash commands…')
+        const primaryStack = isWorkspaceMode
+          ? workspaceApps[0].language   // use first app's language for shared prompts
+          : (answers.language ?? 'typescript')
         const written = await generateClaudeCommands(projectRoot, {
           projectName: answers.projectName,
-          stack: answers.language,
+          stack: primaryStack,
           patterns: answers.patterns,
+          ...(isWorkspaceMode ? { apps: workspaceApps } : {}),
         })
         spinner.succeed(`Generated ${written.length} Claude slash commands in .claude/commands/`)
 
         // ----------------------------------------------------------------
         // Done
         // ----------------------------------------------------------------
+        const modeLabel = isWorkspaceMode
+          ? `workspace · ${workspaceApps.length} app${workspaceApps.length !== 1 ? 's' : ''}`
+          : `${answers.language}${answers.framework !== 'none' ? '/' + answers.framework : ''}`
+
         process.stdout.write(
           '\n' +
           chalk.bold.green('  ✓  Project initialised: ') +
           chalk.bold(answers.projectName) +
-          chalk.dim(` (${answers.language}${answers.framework !== 'none' ? '/' + answers.framework : ''})`) +
+          chalk.dim(` (${modeLabel})`) +
           '\n'
         )
+
+        // Write initial live context into CLAUDE.md so it's ready from first session
+        const initConfig = await loadConfig()
+        void writeLiveContext(projectRoot, initConfig, coordinator)
 
         printNextSteps(answers.apiKeyEnv)
       } catch (err: unknown) {

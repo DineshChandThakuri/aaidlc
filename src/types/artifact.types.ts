@@ -54,6 +54,9 @@ export interface Sprint {
   committedStoryIds: string[]
   status: 'planned' | 'active' | 'completed'
   createdAt: string
+  completedAt?: string
+  /** Total story points of `done` stories recorded when sprint was completed. */
+  velocity?: number
 }
 
 export interface DeferredItem {

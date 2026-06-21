@@ -9,26 +9,34 @@ export abstract class BaseGate {
   abstract readonly name: string
   abstract readonly description: string
 
-  abstract check(context: ContextEnvelope, config: AaidConfig, staged?: boolean): Promise<GateResult>
+  abstract check(context: ContextEnvelope, config: AaidConfig, staged?: boolean, appPath?: string): Promise<GateResult>
 
   /**
    * Returns absolute paths of git-staged files, optionally filtered by extension.
+   * Pass appPath (e.g. "./frontend") to scope to a single workspace app.
    * Returns [] if not in a git repo or nothing is staged.
    */
-  protected async getStagedFiles(extensions?: string[]): Promise<string[]> {
+  protected async getStagedFiles(extensions?: string[], appPath?: string): Promise<string[]> {
     try {
+      const cwd = process.cwd()
       const raw = execSync('git diff --cached --name-only', {
         encoding: 'utf8',
-        cwd: process.cwd(),
+        cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
       }).trim()
       if (!raw) return []
       const files = raw
         .split('\n')
-        .map(f => path.join(process.cwd(), f.trim()))
+        .map(f => path.join(cwd, f.trim()))
         .filter(f => fs.existsSync(f))
-      if (!extensions || extensions.length === 0) return files
-      return files.filter(f => extensions.some(ext => f.endsWith(ext)))
+      const byExt = extensions && extensions.length > 0
+        ? files.filter(f => extensions.some(ext => f.endsWith(ext)))
+        : files
+      if (!appPath) return byExt
+      // In workspace mode, filter to only files inside the given app folder.
+      // appPath is relative (e.g. "./frontend"); normalise to absolute for comparison.
+      const absAppPath = path.resolve(cwd, appPath)
+      return byExt.filter(f => f.startsWith(absAppPath + path.sep) || f === absAppPath)
     } catch {
       return []
     }

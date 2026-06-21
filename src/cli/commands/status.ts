@@ -5,6 +5,7 @@ import chalk from 'chalk'
 import { loadConfig } from '../../core/config-loader.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
 import { logger } from '../../core/logger.js'
+import { isWorkspace, stackLabel } from '../../types/config.types.js'
 import type { AaidConfig } from '../../types/config.types.js'
 import type { ProjectStatus, Sprint, Story } from '../../types/artifact.types.js'
 import type { SdlcState, GateBypass } from '../../types/agent.types.js'
@@ -21,7 +22,7 @@ interface ArtifactCheck {
 }
 
 async function checkPlanningArtifacts(projectRoot: string): Promise<ArtifactCheck[]> {
-  const planningDir = path.join(projectRoot, 'artifacts', 'planning')
+  const planningDir = path.join(projectRoot, 'aaid_artifacts', 'planning')
 
   const artifacts: Array<{ key: string; label: string; filename: string }> = [
     { key: 'project-plan', label: 'project-plan.md', filename: 'project-plan.md' },
@@ -175,8 +176,15 @@ function printStatus(
 
   process.stdout.write('\n')
   process.stdout.write(chalk.bold(`  Project: ${config.project.name}`) + '\n')
-  process.stdout.write(chalk.dim(`  Language: ${config.project.language}`) + '\n')
-  process.stdout.write(chalk.dim(`  Framework: ${config.project.framework === 'none' ? '—' : config.project.framework}`) + '\n')
+  if (isWorkspace(config)) {
+    process.stdout.write(chalk.dim(`  Mode:    workspace (${config.apps!.length} service${config.apps!.length !== 1 ? 's' : ''})`) + '\n')
+    for (const app of config.apps!) {
+      const fw = app.framework !== 'none' ? ` / ${app.framework}` : ''
+      process.stdout.write(chalk.dim(`           • ${app.name}  ${app.language}${fw}  →  ${app.path}`) + '\n')
+    }
+  } else {
+    process.stdout.write(chalk.dim(`  Stack:   ${stackLabel(config)}`) + '\n')
+  }
   process.stdout.write(`  Phase:   ${chalk.cyan(String(phase))}` + '\n')
   process.stdout.write('\n')
 

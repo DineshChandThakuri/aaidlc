@@ -47,13 +47,13 @@ export class SecurityScanGate extends BaseGate {
   readonly name        = 'security-scan'
   readonly description = 'Secret detection, banned patterns, dependency audit (native tools), security agent coverage check'
 
-  async check(context: ContextEnvelope, config: AaidConfig, staged = false): Promise<GateResult> {
+  async check(context: ContextEnvelope, config: AaidConfig, staged = false, appPath?: string): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
     if (staged) {
       // Staged mode: scan only staged files for secrets and banned patterns.
       // Dependency audit and security headers are project-wide — skip them here.
-      const files = await this.getStagedFiles()
+      const files = await this.getStagedFiles(undefined, appPath)
       if (files.length === 0) {
         return this.pass([{ check: 'staged-files', passed: true, severity: 'low', detail: 'No staged files to scan' }])
       }

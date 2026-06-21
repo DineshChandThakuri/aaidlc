@@ -7,6 +7,7 @@ import { registerGateCommand } from './commands/gate.js'
 import { registerSkillCommand } from './commands/skill.js'
 import { registerStatusCommand } from './commands/status.js'
 import { registerSprintCommand } from './commands/sprint.js'
+import { registerEpicCommand } from './commands/epic.js'
 import { registerMigrateCommand } from './commands/migrate.js'
 
 const program = new Command()
@@ -14,7 +15,7 @@ const program = new Command()
 program
   .name('aaid')
   .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
-  .version('0.4.0')
+  .version('0.6.0')
 
 registerInitCommand(program)
 registerRunCommand(program)
@@ -22,6 +23,7 @@ registerGateCommand(program)
 registerSkillCommand(program)
 registerStatusCommand(program)
 registerSprintCommand(program)
+registerEpicCommand(program)
 registerMigrateCommand(program)
 
 program.parseAsync(process.argv).catch(err => {

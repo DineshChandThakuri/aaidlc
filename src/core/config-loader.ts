@@ -2,16 +2,32 @@ import { cosmiconfig } from 'cosmiconfig'
 import { z } from 'zod'
 import type { AaidConfig, LanguageType, FrameworkType, SeverityLevel, AIProvider } from '../types/config.types.js'
 
+const LANGUAGES = ['typescript', 'python', 'java', 'php', 'go', 'csharp', 'ruby', 'rust'] as [LanguageType, ...LanguageType[]]
+const FRAMEWORKS = ['react','nextjs','vue','nuxt','angular','svelte','nestjs','express','fastify','django','fastapi','flask','spring-boot','quarkus','laravel','symfony','gin','echo','fiber','aspnet-core','rails','axum','actix','none'] as [FrameworkType, ...FrameworkType[]]
+
 const gateConfigSchema = z.object({
   enabled: z.boolean().default(true),
   blocking: z.boolean().default(true),
 })
 
+const workspaceAppSchema = z.object({
+  name: z.string().min(1),
+  path: z.string().min(1),
+  language: z.enum(LANGUAGES),
+  framework: z.enum(FRAMEWORKS).default('none'),
+  patterns: z.array(z.string()).optional(),
+})
+
 const configSchema = z.object({
+  workspace: z.boolean().optional(),
+  apps: z.array(workspaceAppSchema).optional(),
+
   project: z.object({
     name: z.string().min(1),
-    language: z.enum(['typescript', 'python', 'java', 'php', 'go', 'csharp', 'ruby', 'rust'] as [LanguageType, ...LanguageType[]]),
-    framework: z.enum(['react','nextjs','vue','nuxt','angular','svelte','nestjs','express','fastify','django','fastapi','flask','spring-boot','quarkus','laravel','symfony','gin','echo','fiber','aspnet-core','rails','axum','actix','none'] as [FrameworkType, ...FrameworkType[]]).default('none'),
+    // In workspace mode this field is optional (per-app language takes over). Default 'typescript'
+    // keeps backwards compatibility for workspace configs that omit the project-level language.
+    language: z.enum(LANGUAGES).default('typescript'),
+    framework: z.enum(FRAMEWORKS).default('none'),
     patterns: z.array(z.string()).default([]),
   }),
   agents: z.object({
@@ -50,6 +66,14 @@ const configSchema = z.object({
     competitor_analysis: z.boolean().default(false),
     gtm_strategy: z.boolean().default(false),
   }).optional(),
+}).superRefine((data, ctx) => {
+  if (data.workspace && (!data.apps || data.apps.length === 0)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['apps'],
+      message: 'workspace: true requires at least one entry in apps[]',
+    })
+  }
 })
 
 let cachedConfig: AaidConfig | null = null

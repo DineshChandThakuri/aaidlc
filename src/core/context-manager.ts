@@ -1,5 +1,6 @@
 import type { ContextEnvelope, SdlcState, SDLCPhase, PhaseResult, AgentOutput } from '../types/agent.types.js'
 import type { AaidConfig } from '../types/config.types.js'
+import { isWorkspace, stackLabel } from '../types/config.types.js'
 import type { StateCoordinator } from './state-coordinator.js'
 
 export class ContextManager {
@@ -66,17 +67,18 @@ export class ContextManager {
   }
 
   private stateToEnvelope(sdlc: SdlcState, config: AaidConfig): ContextEnvelope {
+    // In workspace mode, compose a descriptive stack label from all apps.
+    const stack = isWorkspace(config)
+      ? `workspace (${config.apps!.map(a => `${a.name}: ${stackLabel(config, a)}`).join(', ')})`
+      : stackLabel(config)
+
     return {
       project: {
         name:     config.project.name,
-        stack:    config.project.framework && config.project.framework !== 'none'
-          ? `${config.project.language} (${config.project.framework})`
-          : config.project.language,
+        stack,
         patterns: config.project.patterns,
         standards: {
-          stack: config.project.framework && config.project.framework !== 'none'
-            ? `${config.project.language} (${config.project.framework})`
-            : config.project.language,
+          stack,
           rules: {},
           banned: [],
         },

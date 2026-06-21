@@ -1,10 +1,13 @@
 import fs from 'fs-extra'
 import path from 'path'
+import type { WorkspaceApp } from '../types/config.types.js'
 
 export interface CommandGeneratorOptions {
   projectName: string
   stack: string
   patterns: string[]
+  /** Present when initialised in workspace mode — used by Phase 3 to generate app selectors */
+  apps?: WorkspaceApp[]
 }
 
 // ─── Save instruction helpers ─────────────────────────────────────────────────
@@ -2136,47 +2139,117 @@ Then tell the user:
 }
 
 function helpCommand(_opts: CommandGeneratorOptions): string {
-  return `Display the full list of available /aaid-* slash commands with descriptions, recommended order, and CLI equivalents.
+  return `Display the full reference of all /aaid-* slash commands, grouped by category, with CLI equivalents.
 
-## aaidlc — Available Slash Commands
+---
 
-| Command | When to use | What it produces |
-|---|---|---|
-| \`/aaid-help\` | Any time you need a command reference | This help table |
-| \`/aaid-chat\` | Open a grounded conversation with a specialist — PM, Architect, Developer, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context | No file saved (conversational) |
-| \`/aaid-migrate\` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all planning artifacts | \`requirements.md\`, \`architecture.md\`, \`backlog.md\` |
-| \`/aaid-scaffold\` | Apply a design pattern layer (clean-arch, hexagonal, CQRS…) on top of your project structure — for new and existing projects | Files created in \`src/\`, summary → \`aaid_artifacts/planning/scaffold.md\` |
-| \`/aaid-pattern-audit\` | Audit your codebase for alignment with the target architecture pattern — scores 6 dimensions and produces a migration roadmap | \`aaid_artifacts/planning/pattern-audit.md\` |
-| \`/aaid-requirements\` | New project — interview-driven product requirements | \`aaid_artifacts/planning/requirements.md\` |
-| \`/aaid-brd\` | Formal Business Requirements Document — stakeholders, objectives, scope, risks | \`aaid_artifacts/planning/brd.md\` |
-| \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional requirements | \`aaid_artifacts/planning/prd.md\` |
-| \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and story point estimates | \`aaid_artifacts/planning/backlog.md\` |
-| \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities | \`aaid_artifacts/planning/competitor-analysis.md\` |
-| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register | \`aaid_artifacts/planning/gtm.md\` |
-| \`/aaid-marketing\` | Full marketing content pack — positioning statement, landing page hero copy, Product Hunt kit, 3-email launch sequence, social posts (LinkedIn/Twitter/Reddit), 5 SEO content briefs, 4-week content calendar, messaging cheat sheet | \`aaid_artifacts/planning/marketing.md\` |
-| \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | \`aaid_artifacts/planning/architecture.md\` |
-| \`/aaid-write-story\` | Write a single user story card with acceptance criteria | \`aaid_artifacts/tracking/stories/[ID].md\` |
-| \`/aaid-dev-story\` | Implement a story — source file + test file + implementation record | Saved to your source paths |
-| \`/aaid-generate-tests\` | Generate a complete test suite for an existing source file | Saved to test path |
-| \`/aaid-review-code\` | PR-style code review — inline comments, quality scores, final verdict | \`aaid_artifacts/implementation/[date]/code-review.md\` |
-| \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | \`aaid_artifacts/planning/threat-model.md\` |
-| \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING, high-level project overview, component deep-dives | Multiple files (pick A–G) |
-| \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example — real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS | Infrastructure files |
-| \`/aaid-k8s\` | Full Kubernetes manifest set — Namespace, Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml | \`k8s/\` directory |
-| \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour | \`aaid_artifacts/implementation/[date]/debug-report.md\` |
-| \`/aaid-explain-code\` | Step-by-step walkthrough of any code section — no file saved | Chat response only |
-| \`/aaid-publish\` | Convert any artifact markdown to a formatted HTML document — use default template, custom style instructions, or your own template | \`aaid_artifacts/exports/[filename].html\` |
+## 🛠 Utility & Navigation
 
-## Recommended Starting Flow
+| Command | What it does |
+|---|---|
+| \`/aaid-help\` | Show this command reference |
+| \`/aaid-chat\` | Open a conversation with a specialist agent — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context. No file saved. |
 
-**New project (greenfield):**
+---
+
+## 📋 Planning & Discovery
+
+Run these early in a project to produce the documents that feed every other command.
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-migrate\` | **Start here for existing projects.** Reads your codebase, interviews you, generates requirements + architecture + backlog. |
+| \`/aaid-requirements\` | Interview-driven requirements document. |
+| \`/aaid-brd\` | Formal Business Requirements Document — objectives, scope, stakeholders, risks. |
+| \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional specs, open questions. |
+| \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and Fibonacci story point estimates. |
+| \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities. |
+| \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register. |
+| \`/aaid-marketing\` | Full marketing content pack — positioning, landing page copy, Product Hunt kit, launch email sequence, social posts, SEO briefs, content calendar. |
+
+---
+
+## 🏗 Architecture & Design
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-architecture\` | System architecture, Mermaid diagrams, ADRs, API contracts, data model. |
+| \`/aaid-scaffold\` | Apply a design pattern layer (clean-arch, hexagonal, CQRS, event-driven, repository…) on top of your project structure. Generates folders and starter files. |
+| \`/aaid-pattern-audit\` | Audit existing codebase against its target architecture pattern. Scores 6 dimensions, lists every violation, produces a migration roadmap. |
+
+---
+
+## 💻 Development
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-write-story\` | Write a single user story card with acceptance criteria. |
+| \`/aaid-dev-story\` | Implement a story end-to-end — source files + test files + implementation record. |
+| \`/aaid-generate-tests\` | Generate a complete, runnable test suite for a source file or component. |
+
+---
+
+## 🔒 Quality & Security
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-review-code\` | PR-style code review — inline findings, quality scores, final verdict (APPROVED / CHANGES_REQUESTED). |
+| \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation priority list. |
+
+---
+
+## 🚀 DevOps & Infrastructure
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-devops\` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example, branch protection guidance. Real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS. |
+| \`/aaid-k8s\` | Full Kubernetes manifest set — Namespace, Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml. |
+
+---
+
+## 📊 Sprint & Tracking
+
+Use these daily to manage your sprint board, epics, and story lifecycle.
+
+| Command | What it does |
+|---|---|
+| \`/aaid-sprint-board\` | Render the current sprint Kanban board — stories by column, blockers highlighted, sprint health summary. Offer to update story statuses inline. |
+| \`/aaid-standup\` | Daily standup report — what completed yesterday, what's in progress today, what's blocked. Offer to record status updates conversationally. |
+| \`/aaid-epic-status\` | Epic progress dashboard — per-epic progress bars, story breakdown by status, risk flags, recommended focus. |
+| \`/aaid-story-update\` | Conversational story lifecycle transitions — "I finished STORY-003", "STORY-005 is blocked on X". Reads current state and applies changes. |
+| \`/aaid-backlog-groom\` | AI-assisted backlog grooming session — re-scores estimates, splits large stories, identifies gaps, re-prioritizes. Updates backlog.md. |
+
+---
+
+## 🔧 Daily Workflow
+
+| Command | What it does |
+|---|---|
+| \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour. |
+| \`/aaid-explain-code\` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas. Chat response only. |
+
+---
+
+## 📄 Docs & Publishing
+
+| Command | What it produces |
+|---|---|
+| \`/aaid-generate-docs\` | README, API reference, CHANGELOG, CONTRIBUTING guide, component deep-dives. |
+| \`/aaid-publish\` | Convert any artifact markdown to a formatted HTML document ready to share. |
+
+---
+
+## Recommended Flows
+
+**New project:**
 \`\`\`
 /aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
+Daily: /aaid-standup → /aaid-story-update → /aaid-sprint-board
 \`\`\`
 
 **Existing / legacy project:**
 \`\`\`
-/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold (fill gaps) → /aaid-dev-story (new features)
+/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold → /aaid-dev-story (new features)
 \`\`\`
 
 **Launch preparation:**
@@ -2189,26 +2262,59 @@ function helpCommand(_opts: CommandGeneratorOptions): string {
 /aaid-pattern-audit → /aaid-review-code → /aaid-threat-model
 \`\`\`
 
-**Not sure where to start? Use /aaid-chat to think it through with a specialist first.**
+**Not sure where to start?** Use \`/aaid-chat\` to think it through with a specialist first.
+
+---
 
 ## CLI Commands (terminal)
 
-Install: \`npm install -g aaidlc\` — then use the \`aaid\` command. Or use \`npx aaidlc\` without installing.
+Install: \`npm install -g aaidlc\` — then use \`aaid\`. Or \`npx aaidlc\` without installing.
 
+**Project setup**
 \`\`\`bash
-aaid init                            # Scaffold aaidlc in your project
-aaid status                          # Project health dashboard
-aaid gate run all                    # Run all quality gates
-aaid gate skip design-review -r "spike" --expires 2026-08-01
-aaid gate list-bypasses              # Show active / expired gate bypasses
-aaid run pm --task requirements      # PM agent
-aaid run architect                   # Architect agent
-aaid run dev --story E-01-01         # Dev agent
-aaid sprint plan                     # Create a sprint from backlog
-aaid migrate                         # CLI brownfield onboarding
+aaid init                                         # Full init wizard (single-app or workspace)
+aaid init --hook-only                             # Install pre-commit hook only
+aaid init --add-service                           # Add an app to an existing workspace
+aaid status                                       # Project health dashboard
+aaid migrate                                      # Brownfield onboarding (CLI)
 \`\`\`
 
-> **Tip:** Type \`/aaid-\` in Claude Code chat to see all commands as autocomplete suggestions. If they don't appear, press \`Ctrl+Shift+P → Developer: Reload Window\`.`
+**Agents**
+\`\`\`bash
+aaid run pm                                       # PM agent
+aaid run architect                                # Architect agent
+aaid run dev --story STORY-001                    # Dev agent
+aaid run qa | security | reviewer | docs | devops
+\`\`\`
+
+**Quality gates**
+\`\`\`bash
+aaid gate run all                                 # Run all 4 gates
+aaid gate run code-standards --staged             # Staged-only (pre-commit)
+aaid gate run code-standards --app frontend       # Workspace: scope to one app
+aaid gate skip design-review -r "spike" -e 2026-08-01
+aaid gate list-bypasses
+\`\`\`
+
+**Sprint & tracking**
+\`\`\`bash
+aaid sprint plan                                  # Create + activate sprint from backlog
+aaid sprint status                                # Kanban board
+aaid sprint progress                              # Progress % by epic and sprint
+aaid sprint velocity                              # Velocity history across all sprints
+aaid sprint complete                              # Close sprint, record velocity
+aaid sprint defer STORY-001 "reason"
+aaid story add                                    # Add a single story to backlog
+aaid story start STORY-001
+aaid story review STORY-001
+aaid story done STORY-001
+aaid story block STORY-001 "blocked on X"
+aaid epic list                                    # List all epics with progress
+aaid epic add                                     # Create a new epic
+aaid epic update EPIC-001 in-progress
+\`\`\`
+
+> **Tip:** Type \`/aaid-\` in Claude Code chat to see all 29 commands as autocomplete suggestions.`
 }
 
 function migrateCommand(opts: CommandGeneratorOptions): string {
@@ -2713,6 +2819,257 @@ Then suggest:
 - Use the Migration Roadmap as input to \`/aaid-backlog\` to create stories for each step`
 }
 
+// ─── Workspace support ────────────────────────────────────────────────────────
+
+/**
+ * Commands that operate on a specific app/service in workspace mode.
+ * Planning commands (requirements, architecture, etc.) are workspace-level and excluded.
+ */
+const IMPLEMENTATION_COMMANDS = new Set([
+  'aaid-dev-story',
+  'aaid-write-story',
+  'aaid-generate-tests',
+  'aaid-review-code',
+  'aaid-debug',
+  'aaid-explain-code',
+  'aaid-devops',
+  'aaid-k8s',
+  'aaid-threat-model',
+  'aaid-scaffold',
+  'aaid-pattern-audit',
+])
+
+function workspaceAppSelector(apps: WorkspaceApp[]): string {
+  const appList = apps
+    .map(a => {
+      const fw = a.framework !== 'none' ? ` / ${a.framework}` : ''
+      return `  - **${a.name}** — ${a.language}${fw}  →  \`${a.path}\``
+    })
+    .join('\n')
+
+  return `> **WORKSPACE MODE** — this project has ${apps.length} service${apps.length !== 1 ? 's' : ''}:
+${appList}
+>
+> **Before proceeding**: ask "Which service are we working on?" and wait for the answer.
+> Then use that service's language and framework throughout.
+> Save implementation artifacts to \`{selected-app-path}/aaid_artifacts/implementation/\`
+> (e.g. \`./frontend/aaid_artifacts/implementation/\` for the frontend service).
+
+---
+
+`
+}
+
+// ─── Sprint & tracking slash commands ────────────────────────────────────────
+
+function sprintBoardCommand(opts: CommandGeneratorOptions): string {
+  return `You are a sprint board assistant for **${opts.projectName}**. Your job is to read the project tracking state and render a clear, current Kanban board.
+
+---
+
+## Step 1 — Read tracking state
+
+Read \`.aaid/state.json\`. Look inside \`tracking\` for:
+- \`currentSprintId\` — the active sprint
+- \`sprints[]\` — find the active sprint object (goal, startDate, endDate, committedStoryIds)
+- \`stories[]\` — filter to committedStoryIds from the active sprint
+
+If \`currentSprintId\` is null, tell the user there is no active sprint and suggest \`aaid sprint plan\` or \`/aaid-backlog\`.
+
+## Step 2 — Render the board
+
+Output a markdown Kanban table with columns: **Backlog | In Progress | In Review | Done | Blocked**
+
+For each story show: \`STORY-ID: Title [N pts]\`
+
+Highlight any **Blocked** stories prominently with their blocked reason.
+
+## Step 3 — Summary line
+
+After the board, output one line:
+
+\`Sprint NN — goal — DD% complete — N days remaining — velocity on track / at risk\`
+
+Flag "at risk" if < 60% complete with < 5 days left.
+
+## Step 4 — Optional update
+
+Ask: "Want to update any story status?" If yes, accept input like "STORY-003 is done" or "STORY-005 is blocked on X" and apply the transition by updating state.json. Confirm each change.
+`
+}
+
+function standupCommand(opts: CommandGeneratorOptions): string {
+  return `You are a standup facilitator for **${opts.projectName}**. Read current sprint state and produce a standup report, then offer to record any updates.
+
+---
+
+## Step 1 — Read state
+
+Read \`.aaid/state.json\`. Focus on the active sprint stories:
+- **Done recently** — stories with \`status: "done"\` and \`completedAt\` within the last 2 days
+- **In Progress** — stories with \`status: "in-progress"\`
+- **In Review** — stories with \`status: "in-review"\`
+- **Blocked** — stories with \`status: "blocked"\` and their \`blockedReason\`
+
+## Step 2 — Output standup report
+
+Format:
+
+### Daily Standup — ${opts.projectName}
+**Yesterday (completed)**
+- STORY-ID: Title
+
+**Today (in progress / in review)**
+- STORY-ID: Title [status]
+
+**Blockers**
+- STORY-ID: Title — reason ⚠
+
+**Sprint health**: NN% complete · N stories remaining · N days left
+
+## Step 3 — Offer updates
+
+Ask: "Any status changes to record?" Accept conversational input like:
+- "I finished STORY-003" → update to done
+- "STORY-005 is now in review" → update to in-review
+- "STORY-007 is blocked on database access" → update to blocked with reason
+
+Apply changes to state.json and confirm each update.
+`
+}
+
+function epicStatusCommand(opts: CommandGeneratorOptions): string {
+  return `You are an epic tracker for **${opts.projectName}**. Read all epics and their stories, then render a comprehensive epic progress view.
+
+---
+
+## Step 1 — Read state
+
+Read \`.aaid/state.json\`. From \`tracking\`:
+- All \`epics[]\` with id, title, description, status, storyIds
+- All \`stories[]\` — group by epicId, count by status
+- \`progress.byEpic\` — pre-computed percentages
+
+## Step 2 — Render epic dashboard
+
+For each epic:
+
+---
+**EPIC-ID: Title**  \`status\`  ▓▓▓▓▓░░░░░ 52%
+Stories: 8 total · 4 done · 2 in-progress · 1 in-review · 1 blocked
+
+| Story | Title | Status | Points |
+|---|---|---|---|
+| STORY-001 | ... | done | 5 |
+...
+
+Blockers: STORY-XXX — reason
+
+---
+
+## Step 3 — Summary
+
+After all epics, output:
+- Total stories across all epics: N done / N total
+- Epics at risk (>50% stories still in backlog with no in-progress)
+- Recommended focus: the epic closest to completion
+
+## Step 4 — Offer next action
+
+Ask: "Want to update an epic status or drill into a specific epic?"
+`
+}
+
+function storyUpdateCommand(opts: CommandGeneratorOptions): string {
+  return `You are a story lifecycle assistant for **${opts.projectName}**. Help the user update story statuses conversationally.
+
+---
+
+## Step 1 — Read current state
+
+Read \`.aaid/state.json\`. Load all stories from \`tracking.stories[]\` and the active sprint from \`tracking.currentSprintId\`.
+
+## Step 2 — Show active sprint stories
+
+List the current sprint's stories grouped by status — keep it concise:
+
+**In Progress**: STORY-001 (5pts), STORY-004 (3pts)
+**In Review**: STORY-002 (2pts)
+**Blocked**: STORY-006 — waiting on API credentials
+**Backlog**: STORY-007 (8pts), STORY-008 (5pts)
+
+## Step 3 — Accept updates
+
+Ask: "Which stories do you want to update?"
+
+Accept natural language:
+- "I started STORY-007" → backlog → in-progress
+- "STORY-001 is done" → in-progress → done
+- "STORY-004 needs review" → in-progress → in-review
+- "STORY-006 is unblocked" → blocked → in-progress
+- "STORY-008 is blocked on payment gateway approval" → any → blocked (set reason)
+
+Valid transitions:
+- backlog → in-progress (start)
+- in-progress → in-review (review)
+- in-review → done (done) OR in-review → in-progress (back to dev)
+- any → blocked (block with reason)
+- blocked → in-progress (unblock)
+- any → done
+
+## Step 4 — Apply and confirm
+
+For each change: update \`status\` and \`updatedAt\` in state.json. If done, set \`completedAt\`. If blocked, set \`blockedReason\`. Confirm each: "✓ STORY-001 marked done."
+
+After all updates, show the refreshed sprint board.
+`
+}
+
+function backlogGroomCommand(opts: CommandGeneratorOptions): string {
+  return `You are an Agile Coach and Product Owner for **${opts.projectName}** (${opts.stack}). Your job is to run a backlog grooming session — re-score estimates, split large stories, fill gaps, and re-prioritize.
+
+---
+
+## Step 1 — Read current backlog
+
+Read both:
+1. \`aaid_artifacts/planning/backlog.md\` — the source-of-truth backlog document
+2. \`.aaid/state.json\` → \`tracking.stories\` — what's already in the tracking system
+
+## Step 2 — Grooming interview
+
+Ask these questions one at a time:
+
+1. **What changed since the last sprint?** (new requirements, de-scoped features, technical discoveries)
+2. **Are there any stories you now think are too large?** (anything > 8 points is a candidate to split)
+3. **Any missing pieces?** (edge cases, error states, admin flows, migrations not yet in the backlog)
+4. **Are the priorities still correct?** (what must ship first?)
+
+## Step 3 — Produce grooming output
+
+After the interview, output:
+
+### Stories to Split
+For each story > 8 pts or flagged: split into 2-3 smaller stories (3-5 pts each) with new IDs.
+
+### Re-scored Stories
+List stories where the estimate changed, with justification.
+
+### New Stories Added
+Any gaps identified — fully written with As a / I want / So that + acceptance criteria + story points.
+
+### Priority Order (top 10 backlog stories)
+Ordered list with ID, title, points, and one-line justification.
+
+### Backlog Health Assessment
+3-5 observations: thin epic coverage, hidden dependencies, missing tech stories, spikes needed.
+
+Save the updated backlog to \`aaid_artifacts/planning/backlog.md\`.
+
+After saving, ask: "Should I update state.json with the new/modified stories?" If yes, update \`tracking.stories\` accordingly.
+`
+}
+
 // ─── Generator ───────────────────────────────────────────────────────────────
 
 const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) => string }> = [
@@ -2740,6 +3097,11 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-k8s',                 template: k8sCommand },
   { name: 'aaid-debug',               template: debugCommand },
   { name: 'aaid-explain-code',        template: explainCodeCommand },
+  { name: 'aaid-sprint-board',        template: sprintBoardCommand },
+  { name: 'aaid-standup',             template: standupCommand },
+  { name: 'aaid-epic-status',         template: epicStatusCommand },
+  { name: 'aaid-story-update',        template: storyUpdateCommand },
+  { name: 'aaid-backlog-groom',       template: backlogGroomCommand },
 ]
 
 export async function generateClaudeCommands(
@@ -2749,10 +3111,18 @@ export async function generateClaudeCommands(
   const commandsDir = path.join(projectRoot, '.claude', 'commands')
   await fs.ensureDir(commandsDir)
 
+  const preamble = opts.apps && opts.apps.length > 0
+    ? workspaceAppSelector(opts.apps)
+    : ''
+
   const written: string[] = []
   for (const cmd of COMMANDS) {
+    let content = cmd.template(opts)
+    if (preamble && IMPLEMENTATION_COMMANDS.has(cmd.name)) {
+      content = preamble + content
+    }
     const filePath = path.join(commandsDir, `${cmd.name}.md`)
-    await fs.writeFile(filePath, cmd.template(opts), 'utf8')
+    await fs.writeFile(filePath, content, 'utf8')
     written.push(cmd.name)
   }
 

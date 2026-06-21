@@ -32,10 +32,34 @@ export interface GateConfig {
   blocking: boolean
 }
 
+// ---------------------------------------------------------------------------
+// Workspace types
+// ---------------------------------------------------------------------------
+
+/** One app/service within a workspace. Each has its own language and path. */
+export interface WorkspaceApp {
+  name: string           // "frontend" | "auth-service" | "apps/web"
+  path: string           // "./frontend" | "./apps/web"
+  language: LanguageType
+  framework: FrameworkType
+  patterns?: string[]    // overrides workspace-level patterns when set
+}
+
+// ---------------------------------------------------------------------------
+// Main config
+// ---------------------------------------------------------------------------
+
 export interface AaidConfig {
+  /** Set to true when this is a multi-service workspace. Requires apps[]. */
+  workspace?: boolean
+  /** One entry per app/service. Only used when workspace: true. */
+  apps?: WorkspaceApp[]
+
   project: {
     name: string
+    /** Required in single-app mode. Ignored in workspace mode (each app has its own). */
     language: LanguageType
+    /** Required in single-app mode. Ignored in workspace mode. */
     framework: FrameworkType
     patterns: DesignPattern[]
   }
@@ -69,10 +93,56 @@ export interface AaidConfig {
   }
 }
 
-/** Returns a human-readable label like "TypeScript (NestJS)" or "Python (Django)" */
-export function stackLabel(config: AaidConfig): string {
-  const { language, framework } = config.project
+// ---------------------------------------------------------------------------
+// Workspace helpers
+// ---------------------------------------------------------------------------
+
+/** True when workspace mode is active with at least one app defined. */
+export function isWorkspace(config: AaidConfig): boolean {
+  return config.workspace === true && Array.isArray(config.apps) && config.apps.length > 0
+}
+
+/** Find a named app in the workspace config. Returns undefined for single-app projects. */
+export function getApp(config: AaidConfig, name: string): WorkspaceApp | undefined {
+  return config.apps?.find(a => a.name === name)
+}
+
+/**
+ * Resolve the artifact root directory for a given artifact category.
+ *
+ * - Planning artifacts always live at the workspace root (shared across all apps).
+ * - Implementation artifacts live inside the specific app's folder.
+ * - In single-app mode, everything lives under `aaid_artifacts/`.
+ */
+export function resolveArtifactRoot(
+  config: AaidConfig,
+  category: 'planning' | 'implementation',
+  appName?: string,
+): string {
+  if (!isWorkspace(config)) return 'aaid_artifacts'
+  if (category === 'planning') return 'aaid_artifacts'
+  if (appName) {
+    const app = getApp(config, appName)
+    if (app) return `${app.path}/aaid_artifacts`
+  }
+  return 'aaid_artifacts'
+}
+
+// ---------------------------------------------------------------------------
+// Label helpers
+// ---------------------------------------------------------------------------
+
+/** Returns a human-readable label like "TypeScript (NestJS)" or "Python (Django)". */
+export function stackLabel(config: AaidConfig, app?: WorkspaceApp): string {
+  const language = app?.language ?? config.project.language
+  const framework = app?.framework ?? config.project.framework
   return framework && framework !== 'none'
     ? `${language} (${framework})`
     : language
+}
+
+/** Returns the display label for an app in workspace mode. */
+export function appLabel(app: WorkspaceApp): string {
+  const fw = app.framework && app.framework !== 'none' ? ` (${app.framework})` : ''
+  return `${app.name}  ${app.language}${fw}  →  ${app.path}`
 }

@@ -30,7 +30,7 @@ export class TestCoverageGate extends BaseGate {
   readonly name        = 'test-coverage'
   readonly description = 'Test file presence, coverage threshold, no unjustified skips, no empty test files'
 
-  async check(_context: ContextEnvelope, config: AaidConfig, _staged?: boolean): Promise<GateResult> {
+  async check(_context: ContextEnvelope, config: AaidConfig, _staged?: boolean, _appPath?: string): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
     evidence.push(await this.checkTestFilesExist(config))

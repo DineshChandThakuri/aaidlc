@@ -66,6 +66,8 @@ aaid_artifacts/ committed to your repo
 
 **Context carryover** is what makes aaidlc different. When the dev agent implements a story, it already knows your requirements, architecture decisions, design patterns, and every prior phase output. No copy-pasting context between chat windows.
 
+**Live session context** — every `aaid` CLI command that changes state automatically updates a block inside your `CLAUDE.md`. Claude Code loads this at session start, so after restarting VS Code you instantly have your active sprint, story statuses, epic progress, and gate bypasses — no re-analysis, no warm-up.
+
 **Quality gates** are not suggestions. They run real tools against real code — ESLint, coverage reports, `npm audit`, secret scanners — and block the pipeline on failure with specific remediation steps.
 
 ---
@@ -353,77 +355,99 @@ Docs agent generates README updates, API documentation, and changelogs. DevOps a
 
 ## CLI Reference
 
-### Project commands
+CLI mode requires an API key. Install globally: `npm install -g aaidlc`
+
+---
+
+### 🛠 Project Setup
+
+| Command | Description |
+|---|---|
+| `aaid init` | Full init wizard — single-app or workspace mode. Writes an initial live context block to `CLAUDE.md`. |
+| `aaid init --hook-only` | Install pre-commit hook in an existing repo without full init (useful for legacy repos in a workspace) |
+| `aaid init --add-service` | Add a new app/service to an existing workspace config |
+| `aaid status` | Project health dashboard — artifacts, active sprint, gate results, progress |
+| `aaid migrate` | Brownfield onboarding — scans codebase, interviews you, generates requirements + architecture + backlog |
+
+---
+
+### 🤖 SDLC Agents
+
+Each agent loads all prior phase outputs before running, so context carries forward automatically.
+
+| Command | Agent | What it does |
+|---|---|---|
+| `aaid run pm --task requirements` | PM | Gather and document requirements |
+| `aaid run pm --task brd` | PM | Business Requirements Document |
+| `aaid run pm --task prd` | PM | Product Requirements Document |
+| `aaid run pm --task backlog` | PM | Generate full backlog with epics and stories |
+| `aaid run pm --task gtm` | PM | Go-to-market strategy |
+| `aaid run architect` | Architect | Architecture document, ADRs, data model |
+| `aaid run dev --story STORY-001` | Dev | Implement a story end-to-end |
+| `aaid run qa` | QA | Generate and validate test suite |
+| `aaid run security` | Security | Threat model and vulnerability audit |
+| `aaid run reviewer` | Reviewer | Code review across the codebase |
+| `aaid run docs` | Docs | Generate README, API reference, guides |
+| `aaid run devops` | DevOps | CI/CD pipeline and Dockerfile |
+
+---
+
+### 🔒 Quality Gates
+
+Gates run real tools (ESLint, coverage, `npm audit`, secret scanners) and block on failure.
+
+| Command | Description |
+|---|---|
+| `aaid gate run all` | Run all four gates in sequence |
+| `aaid gate run design-review` | Check ADR existence, patterns, god objects, API contracts |
+| `aaid gate run code-standards` | Lint, complexity, banned patterns, N+1 detection |
+| `aaid gate run test-coverage` | Coverage threshold, test file presence, skip detection |
+| `aaid gate run security-scan` | Secret detection, banned patterns, dependency audit |
+| `aaid gate run code-standards --staged` | Staged files only (pre-commit use) |
+| `aaid gate run code-standards --app frontend` | Workspace: scope to one app |
+| `aaid gate skip <name> -r "reason"` | Bypass with permanent audit trail |
+| `aaid gate skip <name> -r "reason" -e 2026-08-01` | Time-limited bypass |
+| `aaid gate list-bypasses` | Show all active and expired bypasses |
+
+Gate names: `design-review` · `code-standards` · `test-coverage` · `security-scan`
+
+---
+
+### 📊 Sprint & Epic Tracking
+
+| Command | Description |
+|---|---|
+| `aaid sprint plan` | Propose a sprint from backlog stories — interactive review + confirm |
+| `aaid sprint status` | Kanban board — stories grouped by status column |
+| `aaid sprint progress` | Progress % overall, by sprint, and per epic |
+| `aaid sprint velocity` | Velocity history — points completed per sprint, average |
+| `aaid sprint complete` | Close active sprint, record velocity, handle incomplete stories |
+| `aaid sprint defer STORY-001 "reason"` | Move a story to the deferred backlog |
+| `aaid story add` | Add a single story to the backlog (interactive wizard) |
+| `aaid story start STORY-001` | Transition: backlog → in-progress |
+| `aaid story review STORY-001` | Transition: in-progress → in-review |
+| `aaid story done STORY-001` | Transition: any → done |
+| `aaid story block STORY-001 "reason"` | Transition: any → blocked |
+| `aaid epic list` | List all epics with status, progress bar, and story count |
+| `aaid epic add` | Create a new epic (interactive wizard) |
+| `aaid epic update EPIC-001 in-progress` | Update an epic's status |
+
+**Story statuses:** `backlog` → `in-progress` → `in-review` → `done` (or `blocked` / `deferred` at any point)
+
+---
+
+### 🔧 Skills (portable prompts)
+
+Skills are reusable AI prompts that work without a config file — paste the output into any AI chat.
 
 ```bash
-aaid init                          # Scaffold aaidlc in your project
-aaid status                        # Full project status dashboard
-```
-
-### Agent commands
-
-```bash
-# PM agent — planning tasks
-aaid run pm --task requirements
-aaid run pm --task brd
-aaid run pm --task prd
-aaid run pm --task backlog
-aaid run pm --task competitor-analysis --product "product name"
-aaid run pm --task gtm
-
-# Other agents
-aaid run architect
-aaid run dev --story E-01-01
-aaid run qa
-aaid run security
-aaid run reviewer
-aaid run docs
-aaid run devops
-```
-
-### Gate commands
-
-```bash
-aaid gate run design-review        # Run design review gate only
-aaid gate run code-standards       # Run code standards gate only
-aaid gate run test-coverage        # Run test coverage gate only
-aaid gate run security-scan        # Run security scan gate only
-aaid gate run all                  # Run all gates
-
-aaid gate skip design-review --reason "spike, no ADR needed" --expires 2026-08-01
-aaid gate list-bypasses            # Show all active and expired bypasses
-```
-
-### Sprint commands
-
-```bash
-aaid sprint plan                   # Propose sprint from backlog
-aaid sprint status                 # View sprint board
-aaid sprint progress               # Coverage % by epic and sprint
-aaid sprint complete               # Close sprint, handle incomplete stories
-aaid sprint defer E-01-02 "reason" # Defer a story with a reason
-```
-
-### Story commands
-
-```bash
-aaid story start E-01-01           # Mark story in progress
-aaid story done E-01-01            # Mark story complete
-aaid story block E-01-01 "reason"  # Mark story blocked
-```
-
-### Skill commands
-
-Skills are portable AI prompts that work without a config file. Use them standalone or paste the output into any AI chat.
-
-```bash
-aaid skill list                                    # List all skills
-aaid skill write-story "user login with OAuth"    # Generate a story
+aaid skill list                                   # List all available skills
+aaid skill write-story "user login with OAuth"    # Generate a story card
 aaid skill design-architecture "payment service"  # Architecture prompt
-aaid skill generate-tests src/payments.ts         # Test generation
-aaid skill review-code src/                       # Code review
+aaid skill generate-tests src/payments.ts         # Test generation prompt
+aaid skill review-code src/                       # Code review prompt
 aaid skill threat-model                           # Security threat model
-aaid skill generate-docs "UserService"            # Documentation
+aaid skill generate-docs "UserService"            # Documentation prompt
 aaid skill competitor-analysis "product name"     # Market research
 aaid skill gtm "product name"                     # GTM strategy
 ```
@@ -432,51 +456,123 @@ aaid skill gtm "product name"                     # GTM strategy
 
 ## Chat Mode — Slash Commands
 
-After `npx aaidlc init`, 24 slash commands are generated inside `.claude/commands/` and become available in Claude Code chat.
+After `npx aaidlc init`, **29 slash commands** are generated inside `.claude/commands/` and become available in Claude Code chat.
 
 **No API key required** — chat mode works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app.
 
 > **Commands not showing up?** Claude Code does not pick up new command files automatically. After running `npx aaidlc init`, press `Ctrl+Shift+P` → **Developer: Reload Window** and the commands will appear.
 
-### All commands
+Type `/aaid-` in Claude Code chat to see all 29 commands as autocomplete suggestions. Run `/aaid-help` at any time for the in-chat reference.
 
-| Command | When to use | What it produces |
-|---|---|---|
-| `/aaid-help` | Any time you need a quick command reference | Full command list with descriptions and recommended flow |
-| `/aaid-chat` | Open a grounded conversation with a specialist — pick from PM, Architect, Developer, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — each loads your project context and responds in character | No file saved (conversational) |
-| `/aaid-migrate` | **Start here for existing/legacy projects** — reads your codebase, interviews you, generates all three planning artifacts | `requirements.md`, `architecture.md`, `backlog.md` |
-| `/aaid-requirements` | New project — interview-driven product requirements | `aaid_artifacts/planning/requirements.md` |
-| `/aaid-brd` | Business Requirements Document — stakeholders, objectives, scope, risks | `aaid_artifacts/planning/brd.md` |
-| `/aaid-prd` | Product Requirements Document — personas, user journeys, functional requirements | `aaid_artifacts/planning/prd.md` |
-| `/aaid-backlog` | Full product backlog with epics, stories, and story points | `aaid_artifacts/planning/backlog.md` |
-| `/aaid-competitor-analysis` | Market landscape, competitor comparison, positioning | `aaid_artifacts/planning/competitor-analysis.md` |
-| `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases | `aaid_artifacts/planning/gtm.md` |
-| `/aaid-marketing` | Full marketing content pack — positioning statement, landing page hero copy, Product Hunt kit, 3-email launch sequence, social posts (LinkedIn/Twitter/X/Reddit), 5 SEO content briefs, 4-week content calendar, messaging cheat sheet | `aaid_artifacts/planning/marketing.md` |
-| `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model | `aaid_artifacts/planning/architecture.md` |
-| `/aaid-scaffold` | Apply a design pattern layer (clean-architecture, hexagonal, CQRS, event-driven, etc.) on top of your project — guides empty projects through official CLI first | `aaid_artifacts/planning/scaffold.md` |
-| `/aaid-pattern-audit` | Audit existing codebase against its target architecture — scores 6 dimensions, lists violations with file + line, produces migration roadmap | `aaid_artifacts/planning/pattern-audit.md` |
-| `/aaid-write-story` | Write a single user story card with acceptance criteria | `aaid_artifacts/tracking/stories/[ID].md` |
-| `/aaid-dev-story` | Implement a story — generates source file + test file + implementation record | Saved to your source paths |
-| `/aaid-generate-tests` | Generate a complete test suite for an existing source file | Saved to test path |
-| `/aaid-review-code` | PR-style code review — inline comments, scores, verdict | `aaid_artifacts/implementation/[date]/code-review.md` |
-| `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review | `aaid_artifacts/planning/threat-model.md` |
-| `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING, high-level project overview, or component deep-dives — pick A–G | Multiple files |
-| `/aaid-devops` | CI/CD pipeline (GitHub Actions) with real deploy steps per target (Fly.io/Railway/AWS ECS/K8s/DigitalOcean/Render/VPS), Dockerfile, docker-compose, .env.example, branch protection guidance | Infrastructure files |
-| `/aaid-k8s` | Full Kubernetes manifest set — Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml | `k8s/` directory |
-| `/aaid-debug` | Structured root cause analysis for an error or bug | `aaid_artifacts/implementation/[date]/debug-report.md` |
-| `/aaid-explain-code` | Step-by-step explanation of any code section — no file saved | Chat response only |
-| `/aaid-publish` | Convert any artifact markdown to a formatted HTML document ready to print as PDF — default template, custom style, or your own template | `aaid_artifacts/exports/[filename].html` |
+---
 
-### Recommended Starting Flows
+### 🛠 Utility & Navigation
+
+| Command | What it does |
+|---|---|
+| `/aaid-help` | Show the full command reference, grouped by category, with CLI equivalents |
+| `/aaid-chat` | Open a conversation with a specialist — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context |
+
+---
+
+### 📋 Planning & Discovery
+
+Run these early in a project. The documents they produce feed every downstream agent and command.
+
+| Command | What it produces |
+|---|---|
+| `/aaid-migrate` | **Start here for existing projects.** Reads your codebase, interviews you, generates `requirements.md` + `architecture.md` + `backlog.md` |
+| `/aaid-requirements` | Interview-driven requirements document |
+| `/aaid-brd` | Formal Business Requirements Document — objectives, scope, stakeholders, risks |
+| `/aaid-prd` | Product Requirements Document — personas, user journeys, functional specs, open questions |
+| `/aaid-backlog` | Full prioritised backlog with epics, stories, and Fibonacci story point estimates |
+| `/aaid-competitor-analysis` | Market landscape, competitor matrix, positioning opportunities |
+| `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register |
+| `/aaid-marketing` | Full marketing content pack — positioning, landing page copy, Product Hunt kit, launch email sequence, social posts, SEO briefs, 4-week content calendar |
+
+---
+
+### 🏗 Architecture & Design
+
+| Command | What it produces |
+|---|---|
+| `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model |
+| `/aaid-scaffold` | Apply a design pattern layer (clean-architecture, hexagonal, CQRS, event-driven, repository…) on top of your project structure |
+| `/aaid-pattern-audit` | Audit existing codebase against its target architecture — scores 6 dimensions, lists every violation with file + line, produces migration roadmap |
+
+---
+
+### 💻 Development
+
+| Command | What it produces |
+|---|---|
+| `/aaid-write-story` | Write a single user story card with acceptance criteria |
+| `/aaid-dev-story` | Implement a story end-to-end — source files + test files + implementation record |
+| `/aaid-generate-tests` | Generate a complete, runnable test suite for a source file or component |
+
+---
+
+### 🔒 Quality & Security
+
+| Command | What it produces |
+|---|---|
+| `/aaid-review-code` | PR-style code review — inline findings, quality scores, final verdict (APPROVED / CHANGES_REQUESTED) |
+| `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation priority list |
+
+---
+
+### 🚀 DevOps & Infrastructure
+
+| Command | What it produces |
+|---|---|
+| `/aaid-devops` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example, branch protection guidance. Real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS |
+| `/aaid-k8s` | Full Kubernetes manifest set — Namespace, Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml |
+
+---
+
+### 📊 Sprint & Tracking
+
+Use these daily to manage your sprint board, epics, and story lifecycle.
+
+| Command | What it does |
+|---|---|
+| `/aaid-sprint-board` | Render the current sprint Kanban board — stories by column, blockers highlighted, sprint health summary. Offers to update story statuses inline |
+| `/aaid-standup` | Daily standup report — what completed yesterday, what's in progress today, what's blocked. Offers to record status updates conversationally |
+| `/aaid-epic-status` | Epic progress dashboard — per-epic progress bars, story breakdown by status, risk flags, recommended focus areas |
+| `/aaid-story-update` | Conversational story lifecycle transitions — "I finished STORY-003", "STORY-005 is blocked on X". Reads current state and applies changes |
+| `/aaid-backlog-groom` | AI-assisted backlog grooming session — re-scores estimates, splits large stories, identifies gaps, re-prioritises. Updates `backlog.md` |
+
+---
+
+### 🔧 Daily Workflow
+
+| Command | What it does |
+|---|---|
+| `/aaid-debug` | Structured root cause analysis for any error or unexpected behaviour |
+| `/aaid-explain-code` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas. Chat response only |
+
+---
+
+### 📄 Docs & Publishing
+
+| Command | What it produces |
+|---|---|
+| `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING guide, or component deep-dives |
+| `/aaid-publish` | Convert any artifact markdown to a formatted HTML document ready to share or print as PDF |
+
+---
+
+### Recommended Flows
 
 **New project (greenfield):**
 ```
 /aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
+Daily: /aaid-standup → /aaid-story-update → /aaid-sprint-board
 ```
 
 **Existing / legacy project:**
 ```
-/aaid-migrate → /aaid-pattern-audit → /aaid-dev-story (new features)
+/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold → /aaid-dev-story (new features)
 ```
 
 **Launch preparation:**
@@ -484,13 +580,18 @@ After `npx aaidlc init`, 24 slash commands are generated inside `.claude/command
 /aaid-gtm → /aaid-marketing → /aaid-devops → /aaid-generate-docs
 ```
 
-**Not sure where to start?** Run `/aaid-chat` and pick a specialist — they'll read your project context and help you figure out the next step.
+**Architecture health check:**
+```
+/aaid-pattern-audit → /aaid-review-code → /aaid-threat-model
+```
+
+**Not sure where to start?** Run `/aaid-chat` and pick a specialist — they'll read your project context and guide you to the right next step.
 
 ---
 
 ### How slash commands work
 
-Every command interviews you before generating output — it asks targeted questions one at a time rather than dumping a form. For example `/aaid-dev-story` asks:
+Every command interviews you before generating output — targeted questions one at a time, not a form dump. For example `/aaid-dev-story` asks:
 
 1. Is this production work or a prototype/spike? *(relaxes requirements for spikes)*
 2. Paste the story — user narrative and acceptance criteria
@@ -649,8 +750,9 @@ Runs after the development phase. Checks your actual source files.
 
 | Check | What it verifies | Severity |
 |---|---|---|
-| Lint | Runs your stack's linter (`eslint`, `ruff`, `phpcs`, `checkstyle`) — zero errors required | High |
-| Banned patterns | Language-specific anti-patterns: `: any`, `@ts-ignore`, `eval()`, `dangerouslySetInnerHTML`, `v-html`, `SELECT *` | High |
+| Syntax | Always-available compile/parse check using a tool built into the language runtime — `php -l`, `python -m py_compile`, `javac`, `ruby -c`, `go vet`, `cargo check`, `dotnet build`. Runs before the linter so syntax errors are caught even when the linter is not installed. | High |
+| Lint | Runs your stack's linter (`eslint`, `ruff`, `phpcs`, `golangci-lint`, `rubocop`, `cargo clippy`, `dotnet build`) — zero errors required | High |
+| Banned patterns | Language-specific anti-patterns: `: any`, `@ts-ignore`, `eval()`, `SELECT *` and more per language | High |
 | N+1 queries | Detects database query calls inside loop constructs | High |
 
 **Banned patterns by language:**

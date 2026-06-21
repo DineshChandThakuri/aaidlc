@@ -7,6 +7,100 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.6.0] — 2026-06-21
+
+### Added
+
+#### Live context — zero re-analysis on session restart
+
+- **`writeLiveContext` / CLAUDE.md auto-injection** — aaidlc now maintains a live context block inside your project's `CLAUDE.md`, delimited by `<!-- aaid-context-start -->` / `<!-- aaid-context-end -->` markers. The block is automatically written (or updated in-place) every time a state-mutating CLI command completes: `aaid sprint plan|complete|defer`, `aaid story start|review|done|block|add`, `aaid epic add|update`, `aaid gate run|skip`, and `aaid init`. Claude Code loads `CLAUDE.md` at every session start, so after restarting VS Code you have instant access to:
+  - Active sprint ID, goal, day N of M, story progress %
+  - In-progress, in-review, and blocked stories with reasons
+  - Per-epic progress bars and story counts
+  - Active gate bypasses with expiry dates and reasons
+  - Which planning artifacts are present on disk
+
+  No manual context re-establishment, no re-analysis, no 20-minute morning warm-up. The context block is best-effort — it never blocks or fails a CLI operation if CLAUDE.md is read-only or missing.
+
+#### Quality gate — syntax checking for all 8 supported languages
+
+Every language now has at least one **always-available** syntax check using a tool that ships with the language runtime, independent of any external linter install:
+
+- **PHP** — `php -l` runs on every staged `.php` file before phpcs. `phpcs` is a style checker and does not catch syntax errors; `php -l` does.
+- **Python** — `python -m py_compile` runs on staged `.py` files as a fallback layer alongside ruff.
+- **Java** — `javac` runs per staged `.java` file (parse/syntax errors only; classpath-resolution errors are filtered out). Also scans `src/` on full gate runs. Previously Java staged lint was skipped entirely.
+- **Ruby** — `ruby -c` runs on every staged `.rb` file, equivalent to PHP's `php -l`.
+- **Go** — `go vet` runs on the package directories of staged `.go` files; `go vet ./...` on full scans.
+- **Rust** — `cargo check` runs before `cargo clippy` as an always-available compile check.
+- **C#** — `dotnet build --no-restore -q` is now registered as both the linter and the syntax check for C# projects. C# previously had no linter configured — all C# files passed the lint check unconditionally.
+
+### Fixed
+
+- **`parseLintErrorCount` silent-pass bug** — the fallthrough case returned `0` for all unhandled languages. This caused a missing/failing linter to report "0 lint errors" and pass silently instead of surfacing a gate failure. Now returns `null`, which correctly blocks with "linter not installed or failed to run".
+- **`parseLintErrorCount` for PHP** — phpcs JSON (`{totals: {errors: N}}`) is now parsed correctly.
+- **`parseLintErrorCount` for Go** — golangci-lint JSON (`{Issues: [...] | null}`) is now parsed correctly; violation counts display accurately instead of "linter not installed".
+- **`parseLintErrorCount` for Ruby** — rubocop JSON (`{summary: {offense_count: N}}`) is now parsed correctly.
+- **`parseLintErrorCount` for Rust** — cargo clippy NDJSON output is now parsed line-by-line for `compiler-message` entries at level `error`.
+- **`parseLintErrorCount` for C#** — `dotnet build` output is parsed for `error CS` lines to count compile errors.
+
+---
+
+## [0.5.0] — 2026-06-20
+
+### Added
+
+#### Workspace mode
+
+- **Workspace mode** — a single aaid project can now span multiple apps or microservices. Enable with `workspace: true` + an `apps:` list in `aaid.config.yaml`. Each app entry has its own `name`, `path` (relative to workspace root), `language`, and `framework`. Fully backwards compatible — single-app projects are completely unchanged.
+
+- **`aaid init` workspace wizard** — when you answer "Is this a workspace?" during `aaid init`, a loop-style wizard collects each app's name, path, language, and framework. The generated `aaid.config.yaml` captures the full workspace structure.
+
+- **`aaid init --hook-only`** — install the git pre-commit hook in any repo without running a full init. Useful for legacy repos cloned into a workspace. Reads an existing `aaid.config.yaml` and installs a workspace-aware hook if applicable.
+
+- **`aaid init --add-service`** — append a new app/service to an existing workspace config without re-running the full wizard. Prompts for name, path, language, and framework, then updates `aaid.config.yaml` in place.
+
+- **Smart workspace pre-commit hook** — in workspace mode, the generated `.git/hooks/pre-commit` uses `git diff --cached --name-only` to detect which apps have staged files and routes `aaid gate run code-standards --staged --app <name>` + `aaid gate run security-scan --staged --app <name>` to only the affected apps. Apps with no staged changes are skipped, keeping commits fast.
+
+- **`aaid gate run --app <name>`** — scope any gate run to a single workspace app. Overrides `project.language` and `project.framework` with the app's values and, for staged mode, filters staged files to only those under the app's path. For full (non-staged) scans, `process.cwd()` is changed to the app directory so linters scan only that service.
+
+- **Workspace-aware slash commands** — implementation commands (`/aaid-dev-story`, `/aaid-write-story`, `/aaid-generate-tests`, `/aaid-review-code`, `/aaid-debug`, `/aaid-explain-code`, `/aaid-devops`, `/aaid-k8s`, `/aaid-threat-model`, `/aaid-scaffold`, `/aaid-pattern-audit`) automatically include a workspace preamble when `aaid init` detects multiple apps. The preamble lists every app with language/framework/path and asks Claude to confirm which service to work on before proceeding. Planning commands (`/aaid-requirements`, `/aaid-architecture`, etc.) are workspace-level and have no app selector — they always apply to the project as a whole.
+
+- **`WorkspaceApp` type and helpers** — new exported type `WorkspaceApp` in `config.types.ts`. Helpers: `isWorkspace(config)` — true when workspace mode is active with at least one app; `getApp(config, name)` — find an app by name; `resolveArtifactRoot(config, category, appName?)` — returns the correct artifact directory (planning artifacts → workspace root, implementation artifacts → `{app.path}/aaid_artifacts`); `appLabel(app)` — human-readable `"name  language/framework  →  path"` string.
+
+- **`aaid status` workspace dashboard** — the status view now shows `Mode: workspace (N services)` with a bullet list of all apps (name, stack, path) instead of the single language/framework line. No change for single-app projects.
+
+#### Sprint & Epic CLI commands
+
+- **`aaid epic list`** — list all epics with status, per-epic progress bar, story count (done/total), and description.
+- **`aaid epic add`** — interactive wizard to create a new epic (title, description). Auto-assigns the next ID (`EPIC-001`, `EPIC-002`, …). Status defaults to `backlog`.
+- **`aaid epic update <id> <status>`** — update an epic's status from the CLI. Accepts all six statuses: `backlog | in-progress | in-review | done | blocked | deferred`.
+- **`aaid story add`** — interactive wizard to add a single story to the backlog without running a full sprint plan cycle. Prompts for title, epic assignment, user story fields (As a / I want / So that), and story points (Fibonacci selector). Auto-assigns the next story ID.
+- **`aaid story review <id>`** — the missing `in-review` transition. Moves a story from `in-progress` → `in-review`. Previously this state existed in the type system but had no CLI command.
+- **`aaid sprint velocity`** — velocity history across all completed sprints. Shows a scaled bar chart of points-per-sprint, completion date, and summary stats (average velocity, total sprints completed).
+
+#### Velocity tracking
+
+- **Sprint velocity recorded on `aaid sprint complete`** — when you close a sprint, the total story points of all `done` stories are calculated and saved as `velocity` on the sprint object. Also records a `completedAt` timestamp. Previously no velocity data was stored.
+
+#### 5 new slash commands (Sprint & Tracking category)
+
+- **`/aaid-sprint-board`** — renders the current sprint Kanban board by reading `.aaid/state.json`. Shows stories grouped by status column (Backlog / In Progress / In Review / Done / Blocked), story points, and blockers highlighted. Offers to update story statuses inline without leaving chat.
+- **`/aaid-standup`** — daily standup facilitator. Reads the active sprint, produces a structured report (Yesterday / Today / Blockers / Sprint health), then accepts conversational status updates ("I finished STORY-003", "STORY-005 is blocked on X") and applies them to state.json.
+- **`/aaid-epic-status`** — comprehensive epic dashboard. Reads all epics and their stories, renders per-epic progress bars with story breakdown by status, flags at-risk epics, and recommends the best epic to focus on next.
+- **`/aaid-story-update`** — conversational story lifecycle management. Lists the current sprint's stories by status, accepts natural-language transitions ("STORY-001 is done", "STORY-004 needs review"), and applies all changes to state.json with a confirmation for each.
+- **`/aaid-backlog-groom`** — AI-assisted backlog grooming session. Reads `backlog.md` and current story state, asks four grooming questions, then produces: stories to split (>8 pts), re-scored estimates with justifications, newly identified stories, priority-ordered top-10 list, and a backlog health assessment. Saves updated `backlog.md` and offers to sync state.json.
+
+#### `/aaid-help` redesign
+
+- `/aaid-help` is now fully categorized with 8 sections: Utility & Navigation, Planning & Discovery, Architecture & Design, Development, Quality & Security, DevOps & Infrastructure, Sprint & Tracking, Daily Workflow, Docs & Publishing. CLI reference is also categorized inline. Total command count: **29 slash commands**.
+
+### Fixed
+
+- `checkPlanningArtifacts` in `status.ts` was scanning `artifacts/planning/` (the old pre-0.3.0 path). Now correctly reads from `aaid_artifacts/planning/`.
+- **`aaid story` subcommand routing** — `storyId` is now optional in the command signature so `aaid story add` (which takes no ID) works correctly alongside the ID-required subcommands.
+
+---
+
 ## [0.4.0] — 2026-06-20
 
 ### Added

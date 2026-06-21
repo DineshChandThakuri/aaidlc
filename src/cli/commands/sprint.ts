@@ -5,8 +5,11 @@ import inquirer from 'inquirer'
 import { loadConfig } from '../../core/config-loader.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
 import { TrackingManager } from '../../core/tracking-manager.js'
+import { writeLiveContext } from '../../core/context-writer.js'
 import { logger } from '../../core/logger.js'
-import type { Sprint, Story, ItemStatus } from '../../types/artifact.types.js'
+import type { Sprint, Story, ItemStatus, ProjectStatus } from '../../types/artifact.types.js'
+
+const FIBONACCI = [1, 2, 3, 5, 8, 13, 21]
 
 // ---------------------------------------------------------------------------
 // Board rendering
@@ -102,6 +105,37 @@ function progressBar(pct: number, width = 20): string {
   const empty  = width - filled
   const colour = pct >= 80 ? chalk.green : pct >= 40 ? chalk.yellow : chalk.red
   return colour('█'.repeat(filled)) + chalk.dim('░'.repeat(empty))
+}
+
+function renderVelocity(tracking: ProjectStatus): void {
+  const completed = tracking.sprints.filter(s => s.status === 'completed')
+
+  process.stdout.write('\n')
+  process.stdout.write(chalk.bold.white('  VELOCITY HISTORY') + '\n')
+  process.stdout.write(chalk.dim('  ' + '─'.repeat(60)) + '\n')
+
+  if (completed.length === 0) {
+    process.stdout.write(chalk.dim('  No completed sprints yet.\n\n'))
+    return
+  }
+
+  const maxVel = Math.max(...completed.map(s => s.velocity ?? 0), 1)
+
+  for (const sprint of completed) {
+    const vel   = sprint.velocity ?? 0
+    const bar   = progressBar(Math.round((vel / maxVel) * 100), 16)
+    const label = `Sprint ${String(sprint.number).padStart(2, '0')}`
+    const date  = sprint.completedAt ? sprint.completedAt.slice(0, 10) : sprint.endDate
+    process.stdout.write(
+      `  ${chalk.dim(label)}  ${bar}  ${chalk.bold(String(vel).padStart(3))} pts` +
+      `  ${chalk.dim(date)}\n`
+    )
+  }
+
+  const total = completed.reduce((s, sp) => s + (sp.velocity ?? 0), 0)
+  const avg   = Math.round(total / completed.length)
+  process.stdout.write('\n')
+  process.stdout.write(chalk.dim(`  Average velocity: ${avg} pts/sprint  |  ${completed.length} sprint(s) completed\n\n`))
 }
 
 // ---------------------------------------------------------------------------
@@ -219,8 +253,13 @@ async function completeSprint(
     }
   }
 
-  await trackingManager.completeSprint(sprint.id)
-  logger.success(`Sprint ${sprint.id} completed.`)
+  // Calculate velocity — sum of story points for done stories in this sprint
+  const velocity = stories
+    .filter(s => s.status === 'done' && sprint.committedStoryIds.includes(s.id))
+    .reduce((sum, s) => sum + (s.storyPoints ?? 0), 0)
+
+  await trackingManager.completeSprint(sprint.id, velocity)
+  logger.success(`Sprint ${sprint.id} completed.  Velocity: ${velocity} pts`)
 }
 
 // ---------------------------------------------------------------------------
@@ -241,7 +280,7 @@ export function registerSprintCommand(program: Command): void {
       const spinner = ora('Loading config…').start()
 
       try {
-        await loadConfig()
+        const config = await loadConfig()
         spinner.succeed('Config loaded')
 
         const projectRoot = process.cwd()
@@ -261,6 +300,7 @@ export function registerSprintCommand(program: Command): void {
             await trackingManager.createSprint(proposedSprint)
             await trackingManager.activateSprint(proposedSprint.id)
             logger.success(`Sprint ${proposedSprint.id} created and activated.`)
+            void writeLiveContext(projectRoot, config, coordinator)
             break
           }
 
@@ -308,6 +348,7 @@ export function registerSprintCommand(program: Command): void {
             )
             spinner.stop()
             await completeSprint(activeSprint, sprintStories, trackingManager)
+            void writeLiveContext(projectRoot, config, coordinator)
             break
           }
 
@@ -325,6 +366,14 @@ export function registerSprintCommand(program: Command): void {
               deferredReason: deferReason,
             })
             logger.success(`Story ${targetId} deferred: ${deferReason}`)
+            void writeLiveContext(projectRoot, config, coordinator)
+            break
+          }
+
+          // ----------------------------------------------------------------
+          case 'velocity': {
+            spinner.stop()
+            renderVelocity(tracking)
             break
           }
 
@@ -332,7 +381,7 @@ export function registerSprintCommand(program: Command): void {
           default:
             logger.error(
               `Unknown sprint subcommand: "${subcommand}". ` +
-              'Valid: plan | status | progress | complete | defer'
+              'Valid: plan | status | progress | complete | defer | velocity'
             )
             process.exit(1)
         }
@@ -347,18 +396,103 @@ export function registerSprintCommand(program: Command): void {
   // story sub-commands: start / done / block
   // -----------------------------------------------------------------------
   program
-    .command('story <subcommand> <storyId> [reason]')
-    .description('Story transitions: start | done | block')
-    .action(async (subcommand: string, storyId: string, reason?: string) => {
+    .command('story <subcommand> [storyId] [reason]')
+    .description('Story lifecycle: start | review | done | block | add')
+    .action(async (subcommand: string, storyId?: string, reason?: string) => {
       const spinner = ora('Loading config…').start()
 
       try {
-        await loadConfig()
+        const config = await loadConfig()
         spinner.succeed('Config loaded')
 
         const projectRoot = process.cwd()
         const coordinator = new StateCoordinator(projectRoot)
         const trackingManager = new TrackingManager(coordinator)
+
+        // ── add: create a new story without a full sprint-plan cycle ─────────
+        if (subcommand === 'add') {
+          spinner.stop()
+          const state    = await coordinator.load()
+          const tracking = state.tracking
+          const nextId   = `STORY-${String(tracking.stories.length + 1).padStart(3, '0')}`
+          const epicChoices = [
+            { name: '(none)', value: '' },
+            ...tracking.epics.map(e => ({ name: `${e.id}: ${e.title}`, value: e.id })),
+          ]
+
+          const answers = await inquirer.prompt<{
+            title: string
+            epicId: string
+            asA: string
+            iWant: string
+            soThat: string
+            storyPoints: number
+          }>([
+            {
+              type: 'input',
+              name: 'title',
+              message: `Story title (${nextId}):`,
+              validate: (v: string) => v.trim().length > 0 || 'Title is required',
+            },
+            {
+              type: 'list',
+              name: 'epicId',
+              message: 'Assign to epic:',
+              choices: epicChoices,
+            },
+            {
+              type: 'input',
+              name: 'asA',
+              message: 'As a:',
+              default: 'user',
+            },
+            {
+              type: 'input',
+              name: 'iWant',
+              message: 'I want to:',
+              validate: (v: string) => v.trim().length > 0 || 'Required',
+            },
+            {
+              type: 'input',
+              name: 'soThat',
+              message: 'So that:',
+              default: '—',
+            },
+            {
+              type: 'list',
+              name: 'storyPoints',
+              message: 'Story points:',
+              choices: FIBONACCI.map(n => ({ name: String(n), value: n })),
+              default: 3,
+            },
+          ])
+
+          const now = new Date().toISOString()
+          const story: import('../../types/artifact.types.js').Story = {
+            id:                 nextId,
+            epicId:             answers.epicId,
+            title:              answers.title.trim(),
+            asA:                answers.asA,
+            iWant:              answers.iWant,
+            soThat:             answers.soThat,
+            acceptanceCriteria: [],
+            status:             'backlog',
+            storyPoints:        answers.storyPoints,
+            createdAt:          now,
+            updatedAt:          now,
+          }
+
+          await trackingManager.addStory(story)
+          logger.success(`Story ${nextId} added to backlog: ${story.title}`)
+          void writeLiveContext(projectRoot, config, coordinator)
+          return
+        }
+
+        // ── all other subcommands require a storyId ─────────────────────────
+        if (!storyId) {
+          logger.error(`Usage: aaid story ${subcommand} <STORY-ID> [reason]`)
+          process.exit(1)
+        }
 
         switch (subcommand) {
           case 'start': {
@@ -370,6 +504,20 @@ export function registerSprintCommand(program: Command): void {
             }
             await trackingManager.updateStoryStatus(storyId, 'in-progress')
             logger.success(`Story ${storyId} started (in-progress).`)
+            void writeLiveContext(projectRoot, config, coordinator)
+            break
+          }
+
+          case 'review': {
+            const story = await trackingManager.getStory(storyId)
+            if (!story) { logger.error(`Story not found: ${storyId}`); process.exit(1) }
+            if (story.status === 'in-review') {
+              logger.warn(`Story ${storyId} is already in-review.`)
+              break
+            }
+            await trackingManager.updateStoryStatus(storyId, 'in-review')
+            logger.success(`Story ${storyId} moved to in-review.`)
+            void writeLiveContext(projectRoot, config, coordinator)
             break
           }
 
@@ -378,6 +526,7 @@ export function registerSprintCommand(program: Command): void {
             if (!story) { logger.error(`Story not found: ${storyId}`); process.exit(1) }
             await trackingManager.updateStoryStatus(storyId, 'done')
             logger.success(`Story ${storyId} marked done.`)
+            void writeLiveContext(projectRoot, config, coordinator)
             break
           }
 
@@ -389,12 +538,13 @@ export function registerSprintCommand(program: Command): void {
               blockedReason: blockReason,
             })
             logger.warn(`Story ${storyId} blocked: ${blockReason}`)
+            void writeLiveContext(projectRoot, config, coordinator)
             break
           }
 
           default:
             logger.error(
-              `Unknown story subcommand: "${subcommand}". Valid: start | done | block`
+              `Unknown story subcommand: "${subcommand}". Valid: add | start | review | done | block`
             )
             process.exit(1)
         }

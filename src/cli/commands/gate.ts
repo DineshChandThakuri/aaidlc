@@ -5,7 +5,9 @@ import { loadConfig } from '../../core/config-loader.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
 import { ContextManager } from '../../core/context-manager.js'
 import { GateRunner } from '../../core/gate-runner.js'
+import { writeLiveContext } from '../../core/context-writer.js'
 import { logger } from '../../core/logger.js'
+import { isWorkspace, getApp } from '../../types/config.types.js'
 import { DesignReviewGate } from '../../gates/design-review.gate.js'
 import { CodeStandardsGate } from '../../gates/code-standards.gate.js'
 import { TestCoverageGate } from '../../gates/test-coverage.gate.js'
@@ -48,7 +50,8 @@ export function registerGateCommand(program: Command): void {
     .command('run <name>')
     .description('Run a quality gate: design-review | code-standards | test-coverage | security-scan | all')
     .option('--staged', 'Scan only git-staged files (used by pre-commit hook; only code-standards and security-scan support this)')
-    .action(async (name: string, opts: { staged?: boolean }) => {
+    .option('--app <name>', 'Target a specific app/service in workspace mode (scopes file scanning and language rules)')
+    .action(async (name: string, opts: { staged?: boolean; app?: string }) => {
       const staged   = opts.staged ?? false
       const gateName = name as GateName
 
@@ -62,8 +65,35 @@ export function registerGateCommand(program: Command): void {
       const spinner = ora('Loading config…').start()
 
       try {
-        const config = await loadConfig()
+        let config = await loadConfig()
         spinner.succeed('Config loaded')
+
+        // ── Workspace --app handling ─────────────────────────────────────────
+        let appPath: string | undefined
+        if (opts.app) {
+          if (!isWorkspace(config)) {
+            logger.error('--app requires workspace mode (workspace: true in aaid.config.yaml)')
+            process.exit(1)
+          }
+          const app = getApp(config, opts.app)
+          if (!app) {
+            const names = (config.apps ?? []).map(a => a.name).join(', ')
+            logger.error(`App "${opts.app}" not found. Available apps: ${names}`)
+            process.exit(1)
+          }
+          // Override project-level language/framework with the app's values
+          config = {
+            ...config,
+            project: { ...config.project, language: app.language, framework: app.framework },
+          }
+          appPath = app.path
+          // For non-staged full scans, run gates from within the app directory
+          if (!staged) {
+            const path = await import('path')
+            process.chdir(path.default.resolve(process.cwd(), app.path))
+          }
+        }
+        // ────────────────────────────────────────────────────────────────────
 
         spinner.start('Loading state…')
         const projectRoot = process.cwd()
@@ -84,7 +114,7 @@ export function registerGateCommand(program: Command): void {
 
           spinner.stop()
           for (const gName of gatesToRun) {
-            const result = await runner.run(gName, envelope, config, staged)
+            const result = await runner.run(gName, envelope, config, staged, appPath)
             if (!result.passed && result.blocking) anyBlockingFailure = true
           }
           if (anyBlockingFailure) {
@@ -94,7 +124,7 @@ export function registerGateCommand(program: Command): void {
           }
         } else {
           spinner.stop()
-          const result = await runner.run(gateName, envelope, config, staged)
+          const result = await runner.run(gateName, envelope, config, staged, appPath)
           if (!result.passed && result.blocking) {
             anyBlockingFailure = true
             logger.error(`Gate "${gateName}" failed (blocking).`)
@@ -105,6 +135,7 @@ export function registerGateCommand(program: Command): void {
           }
         }
 
+        void writeLiveContext(process.cwd(), config, coordinator)
         if (anyBlockingFailure) process.exit(1)
       } catch (err: unknown) {
         spinner.fail('Gate run failed')
@@ -152,6 +183,8 @@ export function registerGateCommand(program: Command): void {
 
         await coordinator.addBypass(bypass)
         spinner.succeed(`Gate bypass recorded`)
+        const bypassConfig = await loadConfig()
+        void writeLiveContext(process.cwd(), bypassConfig, coordinator)
 
         process.stdout.write('\n')
         process.stdout.write(chalk.yellow(`  ⚠  Gate "${name}" is now bypassed\n`))

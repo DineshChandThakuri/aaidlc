@@ -57,13 +57,14 @@ const N_PLUS_ONE_QUERY_PATTERNS: Partial<Record<LanguageType, RegExp>> = {
 }
 
 const LINTER_COMMANDS: Partial<Record<LanguageType, { cmd: string; args: string[]; dirArg: string }>> = {
-  typescript: { cmd: 'npx', args: ['eslint', '--format', 'json'], dirArg: 'src' },
-  python:     { cmd: 'ruff', args: ['check', '--output-format', 'json'], dirArg: '.' },
-  java:       { cmd: 'mvn', args: ['checkstyle:check', '-q'], dirArg: '' },
-  php:        { cmd: 'vendor/bin/phpcs', args: ['--report=json'], dirArg: 'app' },
-  go:         { cmd: 'golangci-lint', args: ['run', '--out-format', 'json'], dirArg: './...' },
-  ruby:       { cmd: 'rubocop', args: ['--format', 'json'], dirArg: '.' },
-  rust:       { cmd: 'cargo', args: ['clippy', '--message-format', 'json'], dirArg: '' },
+  typescript: { cmd: 'npx',             args: ['eslint', '--format', 'json'],          dirArg: 'src'   },
+  python:     { cmd: 'ruff',            args: ['check', '--output-format', 'json'],    dirArg: '.'     },
+  java:       { cmd: 'mvn',             args: ['checkstyle:check', '-q'],              dirArg: ''      },
+  php:        { cmd: 'vendor/bin/phpcs', args: ['--report=json'],                      dirArg: 'app'   },
+  go:         { cmd: 'golangci-lint',   args: ['run', '--out-format', 'json'],         dirArg: './...' },
+  csharp:     { cmd: 'dotnet',          args: ['build', '--no-restore', '-q'],         dirArg: ''      },
+  ruby:       { cmd: 'rubocop',         args: ['--format', 'json'],                    dirArg: '.'     },
+  rust:       { cmd: 'cargo',           args: ['clippy', '--message-format', 'json'],  dirArg: ''      },
 }
 
 const STACK_EXTENSIONS: Partial<Record<LanguageType, string[]>> = {
@@ -81,19 +82,33 @@ export class CodeStandardsGate extends BaseGate {
   readonly name        = 'code-standards'
   readonly description = 'Lint errors, cyclomatic complexity, naming conventions, banned patterns'
 
-  async check(_context: ContextEnvelope, config: AaidConfig, staged = false): Promise<GateResult> {
+  async check(_context: ContextEnvelope, config: AaidConfig, staged = false, appPath?: string): Promise<GateResult> {
     const evidence: GateEvidence[] = []
 
     if (staged) {
       const extensions = STACK_EXTENSIONS[config.project.language] ?? []
-      const files = await this.getStagedFiles(extensions)
+      const files = await this.getStagedFiles(extensions, appPath)
       if (files.length === 0) {
         return this.pass([{ check: 'staged-files', passed: true, severity: 'low', detail: 'No staged source files to check' }])
       }
+      // PHP: dedicated syntax check (php -l)
+      if (config.project.language === 'php') {
+        evidence.push(await this.checkPhpSyntaxOnFiles(files))
+      }
+      // All other languages: always-available built-in syntax/compile check
+      const syntaxEvidence = await this.checkBuiltinSyntaxOnFiles(config, files)
+      if (syntaxEvidence) evidence.push(syntaxEvidence)
       evidence.push(await this.runLinterOnFiles(config, files))
       evidence.push(await this.checkBannedPatternsOnFiles(config, files))
       evidence.push(await this.checkNPlusOneOnFiles(config, files))
     } else {
+      // PHP: dedicated syntax check (php -l on app/)
+      if (config.project.language === 'php') {
+        evidence.push(await this.checkPhpSyntax())
+      }
+      // Java/Go/Rust/C#: always-available project-level syntax/compile check
+      const syntaxEvidence = await this.checkBuiltinSyntaxFullScan(config)
+      if (syntaxEvidence) evidence.push(syntaxEvidence)
       evidence.push(await this.runLinter(config))
       evidence.push(await this.checkBannedPatterns(config))
       evidence.push(await this.checkNPlusOne(config))
@@ -153,7 +168,9 @@ export class CodeStandardsGate extends BaseGate {
 
   private async runLinterOnFiles(config: AaidConfig, files: string[]): Promise<GateEvidence> {
     const linterCmd = LINTER_COMMANDS[config.project.language]
-    if (!linterCmd || config.project.language === 'java') {
+    // Java: mvn checkstyle can't run on individual files; syntax caught by checkBuiltinSyntaxOnFiles
+    // C#: dotnet build runs project-wide; syntax caught by checkBuiltinSyntaxOnFiles
+    if (!linterCmd || config.project.language === 'java' || config.project.language === 'csharp') {
       return { check: 'lint', passed: true, severity: 'low', detail: 'Staged lint not supported for this stack — run full gate for lint check' }
     }
 
@@ -198,7 +215,37 @@ export class CodeStandardsGate extends BaseGate {
         const results = JSON.parse(output) as unknown[]
         return results.length
       }
-      return 0
+      if (language === 'php') {
+        const result = JSON.parse(output) as { totals: { errors: number } }
+        return result.totals.errors
+      }
+      if (language === 'go') {
+        // golangci-lint JSON: { Issues: [...] | null }
+        const result = JSON.parse(output) as { Issues: Array<unknown> | null }
+        return result.Issues ? result.Issues.length : 0
+      }
+      if (language === 'ruby') {
+        // rubocop JSON: { summary: { offense_count: N } }
+        const result = JSON.parse(output) as { summary: { offense_count: number } }
+        return result.summary.offense_count
+      }
+      if (language === 'rust') {
+        // cargo clippy outputs one JSON object per line (NDJSON)
+        let count = 0
+        for (const line of output.split('\n').filter(l => l.trim())) {
+          try {
+            const msg = JSON.parse(line) as { reason?: string; message?: { level?: string } }
+            if (msg.reason === 'compiler-message' && msg.message?.level === 'error') count++
+          } catch { /* skip non-JSON lines */ }
+        }
+        return count
+      }
+      if (language === 'csharp') {
+        // dotnet build exits non-zero on errors; count "error" lines in stdout
+        const errorLines = output.split('\n').filter(l => /\)\s+error\s+CS/i.test(l))
+        return errorLines.length > 0 ? errorLines.length : null
+      }
+      return null
     } catch {
       return null
     }
@@ -263,6 +310,242 @@ export class CodeStandardsGate extends BaseGate {
       }
     }
     return { check: 'n-plus-one', passed: true, severity: 'low', detail: 'No N+1 query patterns in staged files' }
+  }
+
+  private toolAvailable(cmd: string): boolean {
+    try {
+      execSync(`${cmd} --version`, { stdio: 'pipe' })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private phpAvailable(): boolean { return this.toolAvailable('php') }
+
+  private async checkPhpSyntaxOnFiles(files: string[]): Promise<GateEvidence> {
+    if (!this.phpAvailable()) {
+      return { check: 'php-syntax', passed: true, severity: 'low', detail: 'php not found in PATH — syntax check skipped' }
+    }
+    const errors: string[] = []
+    for (const file of files) {
+      if (!file.endsWith('.php')) continue
+      try {
+        execSync(`php -l "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stdout?: Buffer; stderr?: Buffer })
+        const msg = (out.stdout?.toString() ?? out.stderr?.toString() ?? '').trim()
+        // Only count as syntax error if php itself ran (Parse/Fatal error output)
+        if (/Parse error|Fatal error|syntax error/i.test(msg)) {
+          errors.push(`${path.relative(process.cwd(), file)}: ${msg.split('\n')[0]}`)
+        }
+      }
+    }
+    if (errors.length > 0) {
+      return {
+        check:       'php-syntax',
+        passed:      false,
+        severity:    'high',
+        detail:      `${errors.length} PHP file(s) have syntax errors`,
+        remediation: errors.slice(0, 5),
+      }
+    }
+    return { check: 'php-syntax', passed: true, severity: 'low', detail: 'PHP syntax check passed on all staged files' }
+  }
+
+  private async checkPhpSyntax(): Promise<GateEvidence> {
+    if (!this.phpAvailable()) {
+      return { check: 'php-syntax', passed: true, severity: 'low', detail: 'php not found in PATH — syntax check skipped' }
+    }
+    const appDir = path.join(process.cwd(), 'app')
+    const files: string[] = []
+    const collect = async (dir: string) => {
+      if (!(await fs.pathExists(dir))) return
+      const entries = await fs.readdir(dir, { withFileTypes: true })
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) await collect(full)
+        else if (entry.isFile() && entry.name.endsWith('.php')) files.push(full)
+      }
+    }
+    await collect(appDir)
+    if (files.length === 0) {
+      return { check: 'php-syntax', passed: true, severity: 'low', detail: 'No PHP files found in app/' }
+    }
+    const errors: string[] = []
+    for (const file of files) {
+      try {
+        execSync(`php -l "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stdout?: Buffer; stderr?: Buffer })
+        const msg = (out.stdout?.toString() ?? out.stderr?.toString() ?? '').trim()
+        if (/Parse error|Fatal error|syntax error/i.test(msg)) {
+          errors.push(`${path.relative(process.cwd(), file)}: ${msg.split('\n')[0]}`)
+        }
+      }
+    }
+    if (errors.length > 0) {
+      return {
+        check:       'php-syntax',
+        passed:      false,
+        severity:    'high',
+        detail:      `${errors.length} PHP file(s) have syntax errors`,
+        remediation: errors.slice(0, 5),
+      }
+    }
+    return { check: 'php-syntax', passed: true, severity: 'low', detail: `PHP syntax check passed on ${files.length} file(s) in app/` }
+  }
+
+  private async checkBuiltinSyntaxOnFiles(config: AaidConfig, files: string[]): Promise<GateEvidence | null> {
+    const lang = config.project.language
+    const errors: string[] = []
+
+    if (lang === 'python') {
+      if (!this.toolAvailable('python')) return null
+      for (const file of files.filter(f => f.endsWith('.py'))) {
+        try {
+          execSync(`python -m py_compile "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+        } catch (err: unknown) {
+          const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+          if (out.trim()) errors.push(`${path.relative(process.cwd(), file)}: ${out.trim().split('\n')[0]}`)
+        }
+      }
+    } else if (lang === 'java') {
+      if (!this.toolAvailable('javac')) return null
+      for (const file of files.filter(f => f.endsWith('.java'))) {
+        try {
+          execSync(`javac "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+        } catch (err: unknown) {
+          const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+          // Filter to only syntax/parse errors — ignore classpath-resolution errors
+          const syntaxLines = out.split('\n').filter(l =>
+            /error:/.test(l) && !/cannot find symbol|package .* does not exist|cannot access/.test(l)
+          )
+          if (syntaxLines.length > 0) {
+            errors.push(`${path.relative(process.cwd(), file)}: ${syntaxLines[0].trim()}`)
+          }
+        }
+      }
+    } else if (lang === 'ruby') {
+      if (!this.toolAvailable('ruby')) return null
+      for (const file of files.filter(f => f.endsWith('.rb'))) {
+        try {
+          execSync(`ruby -c "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+        } catch (err: unknown) {
+          const out = (err as { stderr?: Buffer; stdout?: Buffer })
+          const msg = (out.stderr?.toString() ?? out.stdout?.toString() ?? '').trim()
+          if (/SyntaxError|syntax error/i.test(msg)) {
+            errors.push(`${path.relative(process.cwd(), file)}: ${msg.split('\n')[0]}`)
+          }
+        }
+      }
+    } else if (lang === 'go') {
+      const goDirs = [...new Set(files.filter(f => f.endsWith('.go')).map(f => path.dirname(f)))]
+      if (goDirs.length === 0 || !this.toolAvailable('go')) return null
+      for (const dir of goDirs) {
+        try {
+          execSync(`go vet "${dir}"`, { cwd: process.cwd(), stdio: 'pipe' })
+        } catch (err: unknown) {
+          const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+          if (out.trim()) errors.push(`${path.relative(process.cwd(), dir)}: ${out.trim().split('\n')[0]}`)
+        }
+      }
+    } else if (lang === 'rust') {
+      if (!this.toolAvailable('cargo')) return null
+      try {
+        execSync('cargo check', { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+        out.split('\n').filter(l => /^error/.test(l)).slice(0, 5).forEach(l => errors.push(l))
+      }
+    } else if (lang === 'csharp') {
+      if (!this.toolAvailable('dotnet')) return null
+      try {
+        execSync('dotnet build --no-restore -q', { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stdout?: Buffer; stderr?: Buffer })
+        const msg = (out.stdout?.toString() ?? out.stderr?.toString() ?? '').trim()
+        msg.split('\n').filter(l => /error\s+CS/i.test(l)).slice(0, 5).forEach(l => errors.push(l.trim()))
+      }
+    } else {
+      return null // typescript: eslint handles it; php: handled separately
+    }
+
+    if (errors.length > 0) {
+      return { check: 'syntax', passed: false, severity: 'high',
+        detail: `${errors.length} file(s) have syntax or compile errors`, remediation: errors }
+    }
+    return { check: 'syntax', passed: true, severity: 'low', detail: 'Syntax check passed on staged files' }
+  }
+
+  private async checkBuiltinSyntaxFullScan(config: AaidConfig): Promise<GateEvidence | null> {
+    const lang = config.project.language
+    const errors: string[] = []
+
+    if (lang === 'java') {
+      if (!this.toolAvailable('javac')) return null
+      const srcDir = path.join(process.cwd(), 'src')
+      if (!(await fs.pathExists(srcDir))) return null
+      const javaFiles = await this.collectFilesByExtension(srcDir, '.java')
+      for (const file of javaFiles) {
+        try {
+          execSync(`javac "${file}"`, { cwd: process.cwd(), stdio: 'pipe' })
+        } catch (err: unknown) {
+          const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+          const syntaxLines = out.split('\n').filter(l =>
+            /error:/.test(l) && !/cannot find symbol|package .* does not exist|cannot access/.test(l)
+          )
+          if (syntaxLines.length > 0) errors.push(`${path.relative(process.cwd(), file)}: ${syntaxLines[0].trim()}`)
+        }
+      }
+    } else if (lang === 'go') {
+      if (!this.toolAvailable('go')) return null
+      try {
+        execSync('go vet ./...', { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+        out.split('\n').filter(l => l.trim()).slice(0, 5).forEach(l => errors.push(l))
+      }
+    } else if (lang === 'rust') {
+      if (!this.toolAvailable('cargo')) return null
+      try {
+        execSync('cargo check', { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stderr?: Buffer }).stderr?.toString() ?? ''
+        out.split('\n').filter(l => /^error/.test(l)).slice(0, 5).forEach(l => errors.push(l))
+      }
+    } else if (lang === 'csharp') {
+      if (!this.toolAvailable('dotnet')) return null
+      try {
+        execSync('dotnet build --no-restore -q', { cwd: process.cwd(), stdio: 'pipe' })
+      } catch (err: unknown) {
+        const out = (err as { stdout?: Buffer; stderr?: Buffer })
+        const msg = (out.stdout?.toString() ?? out.stderr?.toString() ?? '').trim()
+        msg.split('\n').filter(l => /error\s+CS/i.test(l)).slice(0, 5).forEach(l => errors.push(l.trim()))
+      }
+    } else {
+      return null // other languages: their linter handles syntax, or php/ruby handled separately
+    }
+
+    if (errors.length > 0) {
+      return { check: 'syntax', passed: false, severity: 'high',
+        detail: `${errors.length} compile/syntax error(s) found`, remediation: errors }
+    }
+    return { check: 'syntax', passed: true, severity: 'low', detail: 'Syntax check passed' }
+  }
+
+  private async collectFilesByExtension(dir: string, ext: string): Promise<string[]> {
+    const files: string[] = []
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory() && entry.name !== 'node_modules') {
+        files.push(...await this.collectFilesByExtension(full, ext))
+      } else if (entry.isFile() && entry.name.endsWith(ext)) {
+        files.push(full)
+      }
+    }
+    return files
   }
 
   private async checkBannedPatterns(config: AaidConfig): Promise<GateEvidence> {
