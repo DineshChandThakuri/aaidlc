@@ -7,6 +7,7 @@ import { ContextManager } from '../../core/context-manager.js'
 import { GateRunner } from '../../core/gate-runner.js'
 import { writeLiveContext } from '../../core/context-writer.js'
 import { logger } from '../../core/logger.js'
+import { printWorkflowHint } from '../../core/next-steps.js'
 import { isWorkspace, getApp } from '../../types/config.types.js'
 import { DesignReviewGate } from '../../gates/design-review.gate.js'
 import { CodeStandardsGate } from '../../gates/code-standards.gate.js'
@@ -121,6 +122,7 @@ export function registerGateCommand(program: Command): void {
             logger.error('One or more blocking gates failed.')
           } else {
             logger.success(staged ? 'Staged gate checks passed.' : 'All gates passed.')
+            if (!staged) printWorkflowHint('gate-pass-all')
           }
         } else {
           spinner.stop()

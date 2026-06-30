@@ -54,6 +54,7 @@ const N_PLUS_ONE_QUERY_PATTERNS: Partial<Record<LanguageType, RegExp>> = {
   python:     /\.(filter\s*\(|\.get\s*\(|execute\s*\(|fetchall\s*\(|fetchone\s*\()/,
   php:        /\b(find|findOrFail|where|first|get)\s*\(/,
   java:       /\.(find|findById|findAll|createQuery|executeQuery|getResultList)\s*\(/,
+  csharp:     /await\s+\w*\.(FindAsync|FirstOrDefaultAsync|SingleOrDefaultAsync|ToListAsync|ToArrayAsync|CountAsync|ExecuteSqlRawAsync|FromSqlRawAsync|GetAsync)\s*\(/,
 }
 
 const LINTER_COMMANDS: Partial<Record<LanguageType, { cmd: string; args: string[]; dirArg: string }>> = {
@@ -554,11 +555,14 @@ export class CodeStandardsGate extends BaseGate {
       return { check: 'banned-patterns', passed: true, severity: 'low', detail: 'No banned patterns configured for this stack' }
     }
 
-    const srcDir     = path.join(process.cwd(), 'src')
     const violations: string[] = []
 
+    const srcDir = path.join(process.cwd(), 'src')
     if (await fs.pathExists(srcDir)) {
       await this.scanDirectory(srcDir, patterns, violations)
+    } else if (config.project.language === 'csharp') {
+      const scanRoot = await this.getCsharpScanRoot()
+      if (scanRoot) await this.scanDirectory(scanRoot, patterns, violations)
     }
 
     if (violations.length > 0) {
@@ -582,7 +586,7 @@ export class CodeStandardsGate extends BaseGate {
     const entries = await fs.readdir(dir, { withFileTypes: true })
     for (const entry of entries) {
       const fullPath = path.join(dir, entry.name)
-      if (entry.isDirectory() && entry.name !== 'node_modules') {
+      if (entry.isDirectory() && !this.DOTNET_SKIP_DIRS.has(entry.name)) {
         await this.scanDirectory(fullPath, patterns, violations)
       } else if (entry.isFile() && !entry.name.endsWith('.test.ts')) {
         const content = await fs.readFile(fullPath, 'utf8')
@@ -602,11 +606,17 @@ export class CodeStandardsGate extends BaseGate {
     }
 
     const srcDir = path.join(process.cwd(), 'src')
-    if (!(await fs.pathExists(srcDir))) {
-      return { check: 'n-plus-one', passed: true, severity: 'low', detail: 'No src/ directory — skipping' }
+    let scanRoot: string | null = null
+    if (await fs.pathExists(srcDir)) {
+      scanRoot = srcDir
+    } else if (config.project.language === 'csharp') {
+      scanRoot = await this.getCsharpScanRoot()
+    }
+    if (!scanRoot) {
+      return { check: 'n-plus-one', passed: true, severity: 'low', detail: 'No source directory found — skipping' }
     }
 
-    const files = await this.collectSourceFiles(srcDir)
+    const files = await this.collectSourceFiles(scanRoot)
     const violations: string[] = []
 
     for (const file of files) {
@@ -639,12 +649,28 @@ export class CodeStandardsGate extends BaseGate {
     return { check: 'n-plus-one', passed: true, severity: 'low', detail: 'No obvious N+1 query patterns detected' }
   }
 
+  private async getCsharpScanRoot(): Promise<string | null> {
+    const srcDir = path.join(process.cwd(), 'src')
+    if (await fs.pathExists(srcDir)) return srcDir
+    // .NET projects often have no src/ — scan root but skip build output dirs
+    const cwd = process.cwd()
+    const DOTNET_SKIP = new Set(['bin', 'obj', 'TestResults', 'node_modules', '.git', 'dist', '.aaid', 'coverage'])
+    const hasCs = await (async () => {
+      const entries = await fs.readdir(cwd, { withFileTypes: true })
+      return entries.some(e => e.isFile() && e.name.endsWith('.cs'))
+        || entries.some(e => e.isDirectory() && !DOTNET_SKIP.has(e.name))
+    })()
+    return hasCs ? cwd : null
+  }
+
+  private readonly DOTNET_SKIP_DIRS = new Set(['bin', 'obj', 'TestResults', 'node_modules', '.git', 'dist', '.aaid', 'coverage'])
+
   private async collectSourceFiles(dir: string): Promise<string[]> {
     const files: string[] = []
     const entries = await fs.readdir(dir, { withFileTypes: true })
     for (const entry of entries) {
       const fullPath = path.join(dir, entry.name)
-      if (entry.isDirectory() && entry.name !== 'node_modules') {
+      if (entry.isDirectory() && !this.DOTNET_SKIP_DIRS.has(entry.name)) {
         files.push(...await this.collectSourceFiles(fullPath))
       } else if (entry.isFile() && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.spec.ts')) {
         files.push(fullPath)

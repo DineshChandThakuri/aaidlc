@@ -79,18 +79,49 @@ export class TestCoverageGate extends BaseGate {
   }
 
   private async checkCoverage(config: AaidConfig): Promise<GateEvidence> {
-    const coveragePath = path.join(process.cwd(), 'coverage', 'coverage-summary.json')
-    const minimum      = config.gates.test_coverage.minimum_coverage
+    const minimum = config.gates.test_coverage.minimum_coverage
 
-    if (await fs.pathExists(coveragePath)) {
-      const summary  = await fs.readJson(coveragePath) as { total?: { lines?: { pct?: number } } }
-      const pct      = summary?.total?.lines?.pct ?? 0
+    // Jest / vitest coverage report (all languages using JS tooling)
+    const jestCoveragePath = path.join(process.cwd(), 'coverage', 'coverage-summary.json')
+    if (await fs.pathExists(jestCoveragePath)) {
+      const summary = await fs.readJson(jestCoveragePath) as { total?: { lines?: { pct?: number } } }
+      const pct     = summary?.total?.lines?.pct ?? 0
       return {
         check:      'coverage-threshold',
         passed:     pct >= minimum,
         severity:   'high',
         detail:     `Line coverage: ${pct}% (minimum: ${minimum}%)`,
         remediation: pct < minimum ? [`Add tests to reach ${minimum}% line coverage (currently ${pct}%)`] : [],
+      }
+    }
+
+    // .NET: coverlet Cobertura XML at TestResults/**/coverage.cobertura.xml
+    if (config.project.language === 'csharp') {
+      const coberturaPath = await this.findCoberturaReport()
+      if (coberturaPath) {
+        const xml = await fs.readFile(coberturaPath, 'utf8')
+        const match = xml.match(/<coverage[^>]+line-rate="([0-9.]+)"/)
+        if (match) {
+          const pct = Math.round(parseFloat(match[1]) * 100)
+          return {
+            check:      'coverage-threshold',
+            passed:     pct >= minimum,
+            severity:   'high',
+            detail:     `Line coverage: ${pct}% (minimum: ${minimum}%)`,
+            remediation: pct < minimum ? [`Add tests to reach ${minimum}% line coverage (currently ${pct}%)`] : [],
+          }
+        }
+      }
+      return {
+        check:      'coverage-threshold',
+        passed:     false,
+        severity:   'medium',
+        detail:     'No coverage report found',
+        remediation: [
+          'Run: dotnet test --collect:"XPlat Code Coverage"',
+          'Install coverlet: dotnet add package coverlet.collector',
+          'Coverage report will be created in TestResults/**/coverage.cobertura.xml',
+        ],
       }
     }
 
@@ -104,6 +135,25 @@ export class TestCoverageGate extends BaseGate {
         'Ensure coverage reporter outputs coverage/coverage-summary.json',
       ],
     }
+  }
+
+  private async findCoberturaReport(): Promise<string | null> {
+    const testResultsDir = path.join(process.cwd(), 'TestResults')
+    if (!(await fs.pathExists(testResultsDir))) return null
+    return this.walkForFile(testResultsDir, 'coverage.cobertura.xml')
+  }
+
+  private async walkForFile(dir: string, filename: string): Promise<string | null> {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.isFile() && entry.name === filename) return full
+      if (entry.isDirectory()) {
+        const found = await this.walkForFile(full, filename)
+        if (found) return found
+      }
+    }
+    return null
   }
 
   private async checkNoUnjustifiedSkips(config: AaidConfig): Promise<GateEvidence> {

@@ -6,7 +6,7 @@ export type FrameworkType =
   | 'spring-boot' | 'quarkus'
   | 'laravel' | 'symfony'
   | 'gin' | 'echo' | 'fiber'
-  | 'aspnet-core'
+  | 'aspnet-core' | 'blazor-server' | 'blazor-wasm' | 'minimal-api' | 'grpc' | 'maui' | 'wpf'
   | 'rails'
   | 'axum' | 'actix'
   | 'none'

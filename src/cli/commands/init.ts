@@ -7,7 +7,7 @@ import chalk from 'chalk'
 import ora from 'ora'
 import { ArtifactManager } from '../../core/artifact-manager.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
-import { generateClaudeCommands } from '../../core/command-generator.js'
+import { generateClaudeCommands, generateCopilotCommands } from '../../core/command-generator.js'
 import { writeLiveContext } from '../../core/context-writer.js'
 import { loadConfig } from '../../core/config-loader.js'
 import { logger } from '../../core/logger.js'
@@ -69,8 +69,14 @@ const FRAMEWORK_CHOICES: Record<LanguageType, Array<{ name: string; value: Frame
     { name: 'None / plain Go', value: 'none' },
   ],
   csharp: [
-    { name: 'ASP.NET Core', value: 'aspnet-core' },
-    { name: 'None / plain C#', value: 'none'      },
+    { name: 'ASP.NET Core (MVC / Web API)', value: 'aspnet-core'   },
+    { name: 'Minimal API',                  value: 'minimal-api'   },
+    { name: 'Blazor Server',               value: 'blazor-server'  },
+    { name: 'Blazor WebAssembly',          value: 'blazor-wasm'    },
+    { name: 'gRPC Service',                value: 'grpc'           },
+    { name: 'MAUI (Mobile / Desktop)',     value: 'maui'           },
+    { name: 'WPF',                         value: 'wpf'            },
+    { name: 'Console / Class Library',     value: 'none'           },
   ],
   ruby: [
     { name: 'Rails',       value: 'rails'    },
@@ -256,8 +262,15 @@ function buildHookContent(apps?: WorkspaceApp[]): string {
     '#!/bin/sh',
     '# aaid pre-commit: scan staged files only (fast incremental check)',
     '# Git hooks run in a minimal shell — npm global bin may not be in PATH.',
-    'NPM_PREFIX="$(npm config get prefix 2>/dev/null)"',
-    'export PATH="$NPM_PREFIX/bin:$PATH"',
+    '# On Windows, npm config get prefix returns a Windows-style path (backslashes).',
+    '# cygpath (built into Git Bash) converts it to a POSIX path that sh can use.',
+    'NPM_PREFIX_RAW="$(npm config get prefix 2>/dev/null)"',
+    'if command -v cygpath >/dev/null 2>&1; then',
+    '  NPM_BIN="$(cygpath -u "$NPM_PREFIX_RAW")/bin"',
+    'else',
+    '  NPM_BIN="$NPM_PREFIX_RAW/bin"',
+    'fi',
+    'export PATH="$NPM_BIN:$PATH"',
     '',
     'run_gates() {',
     '  local AAID_ARGS="$1"',
@@ -301,12 +314,63 @@ function buildHookContent(apps?: WorkspaceApp[]): string {
   ].join('\n')
 }
 
-async function installPreCommitHook(projectRoot: string, apps?: WorkspaceApp[]): Promise<boolean> {
-  const hooksDir = path.join(projectRoot, '.git', 'hooks')
-  if (!(await fs.pathExists(hooksDir))) return false
-  const hookPath = path.join(hooksDir, 'pre-commit')
-  await fs.outputFile(hookPath, buildHookContent(apps), { mode: 0o755 })
-  return true
+function buildPerAppHookContent(appName: string, workspaceRelPath: string): string {
+  const posixRelPath = workspaceRelPath.replace(/\\/g, '/')
+  return [
+    '#!/bin/sh',
+    `# aaid pre-commit hook — ${appName} (polyrepo workspace)`,
+    '# Git hooks run in a minimal shell — npm global bin may not be in PATH.',
+    'NPM_PREFIX_RAW="$(npm config get prefix 2>/dev/null)"',
+    'if command -v cygpath >/dev/null 2>&1; then',
+    '  NPM_BIN="$(cygpath -u "$NPM_PREFIX_RAW")/bin"',
+    'else',
+    '  NPM_BIN="$NPM_PREFIX_RAW/bin"',
+    'fi',
+    'export PATH="$NPM_BIN:$PATH"',
+    '',
+    '# Navigate to workspace root to locate aaid.config.yaml',
+    `cd "${posixRelPath}" || exit 0`,
+    '',
+    'if command -v aaid >/dev/null 2>&1; then',
+    `  aaid gate run code-standards --staged --app ${appName} && aaid gate run security-scan --staged --app ${appName}`,
+    'else',
+    `  echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"`,
+    `  npx --yes aaidlc gate run code-standards --staged --app ${appName} && npx --yes aaidlc gate run security-scan --staged --app ${appName}`,
+    'fi',
+    '',
+  ].join('\n')
+}
+
+async function installPreCommitHook(projectRoot: string, apps?: WorkspaceApp[]): Promise<number> {
+  const gitDir = path.join(projectRoot, '.git')
+
+  // Monorepo: single .git at workspace root
+  if (await fs.pathExists(gitDir)) {
+    const hooksDir = path.join(gitDir, 'hooks')
+    await fs.ensureDir(hooksDir)
+    const hookPath = path.join(hooksDir, 'pre-commit')
+    await fs.outputFile(hookPath, buildHookContent(apps), { mode: 0o755 })
+    return 1
+  }
+
+  // Polyrepo: each app has its own .git — install a targeted hook per service
+  if (apps && apps.length > 0) {
+    let count = 0
+    for (const app of apps) {
+      const appRoot = path.resolve(projectRoot, app.path)
+      const appGitDir = path.join(appRoot, '.git')
+      if (!(await fs.pathExists(appGitDir))) continue
+      const hooksDir = path.join(appGitDir, 'hooks')
+      await fs.ensureDir(hooksDir)
+      const hookPath = path.join(hooksDir, 'pre-commit')
+      const relToWorkspace = path.relative(appRoot, projectRoot)
+      await fs.outputFile(hookPath, buildPerAppHookContent(app.name, relToWorkspace), { mode: 0o755 })
+      count++
+    }
+    return count
+  }
+
+  return 0
 }
 
 async function ensureGitignore(projectRoot: string): Promise<void> {
@@ -419,7 +483,8 @@ export function registerInitCommand(program: Command): void {
     .description('Scaffold a new aaid project in the current directory')
     .option('--hook-only', 'Install the git pre-commit hook in the current repo without running full init (useful for legacy repos in a workspace)')
     .option('--add-service', 'Add a new app/service to an existing workspace config')
-    .action(async (opts: { hookOnly?: boolean; addService?: boolean }) => {
+    .option('--copilot', 'Generate GitHub Copilot prompt files (.github/prompts/) for the current project')
+    .action(async (opts: { hookOnly?: boolean; addService?: boolean; copilot?: boolean }) => {
       const projectRoot = process.cwd()
 
       // ----------------------------------------------------------------
@@ -437,16 +502,48 @@ export function registerInitCommand(program: Command): void {
           // no config found — single-app hook
         }
         const installed = await installPreCommitHook(projectRoot, hookApps)
-        if (installed) {
+        if (installed > 0) {
           const desc = hookApps
-            ? `Pre-commit hook installed (workspace-aware, ${hookApps.length} app${hookApps.length !== 1 ? 's' : ''})`
+            ? installed > 1
+              ? `Pre-commit hook installed in ${installed} service repos (polyrepo workspace)`
+              : `Pre-commit hook installed (workspace-aware, ${hookApps.length} app${hookApps.length !== 1 ? 's' : ''})`
             : 'Pre-commit hook installed (.git/hooks/pre-commit)'
           spinner.succeed(desc)
           process.stdout.write(
             chalk.dim('  Tip: commit any change in this repo to trigger the hook.\n')
           )
         } else {
-          spinner.fail('No .git/hooks/ directory found — is this a git repository?')
+          spinner.fail('No .git directory found — is this a git repository?')
+          process.exit(1)
+        }
+        return
+      }
+
+      // ----------------------------------------------------------------
+      // --copilot: generate GitHub Copilot prompt files
+      // ----------------------------------------------------------------
+      if (opts.copilot) {
+        const configPath = path.join(projectRoot, 'aaid.config.yaml')
+        if (!(await fs.pathExists(configPath))) {
+          logger.error('aaid.config.yaml not found. Run `aaid init` first.')
+          process.exit(1)
+        }
+        const spinner = ora('Generating Copilot prompt files…').start()
+        try {
+          const { loadConfig } = await import('../../core/config-loader.js')
+          const cfg = await loadConfig(projectRoot)
+          const allApps: WorkspaceApp[] | undefined = cfg.workspace && cfg.apps ? cfg.apps : undefined
+          const written = await generateCopilotCommands(projectRoot, {
+            projectName: cfg.project?.name ?? path.basename(projectRoot),
+            stack: allApps ? `${allApps[0].language} (${allApps[0].framework})` : `${cfg.project?.language ?? 'typescript'} (${cfg.project?.framework ?? ''})`,
+            patterns: Array.isArray(cfg.project?.patterns) ? cfg.project.patterns : [],
+            apps: allApps,
+          })
+          spinner.succeed(`Generated ${written.length} Copilot prompts in .github/prompts/ + .github/copilot-instructions.md`)
+          process.stdout.write(chalk.dim(`  Use #aaid-requirements, #aaid-dev-story etc. in GitHub Copilot Chat.\n`))
+          process.stdout.write(chalk.dim(`  Include #file:.aaid/state.json to bring sprint context into chat.\n`))
+        } catch (err) {
+          spinner.fail(`Failed to generate Copilot files: ${err instanceof Error ? err.message : String(err)}`)
           process.exit(1)
         }
         return
@@ -510,9 +607,32 @@ export function registerInitCommand(program: Command): void {
         const newApp: WorkspaceApp = { name: name.trim(), path: appPath.trim(), language, framework }
         config.apps.push(newApp)
         await fs.writeFile(configPath, yaml.dump(config, { lineWidth: -1 }), 'utf8')
+
+        const spinner = ora({ color: 'cyan' }).start()
+
+        // Create aaid_artifacts/ structure inside the new app directory
+        spinner.start(`Creating aaid_artifacts/ in ${newApp.path}…`)
+        const appRoot = path.resolve(projectRoot, newApp.path)
+        await new ArtifactManager(appRoot).ensureStructure()
+        spinner.succeed(`aaid_artifacts/ created in ${newApp.path}`)
+
+        // Regenerate slash commands for the full updated workspace
+        spinner.start('Regenerating Claude slash commands for updated workspace…')
+        const allApps: WorkspaceApp[] = config.apps as WorkspaceApp[]
+        const primaryStack = allApps[0].language
+        const patterns: string[] = Array.isArray(config.project?.patterns) ? config.project.patterns : []
+        const written = await generateClaudeCommands(projectRoot, {
+          projectName: config.project?.name ?? projectRoot,
+          stack: primaryStack,
+          patterns,
+          apps: allApps,
+        })
+        spinner.succeed(`Regenerated ${written.length} Claude slash commands in .claude/commands/`)
+
         process.stdout.write(
-          chalk.bold.green(`\n  ✓  Added "${newApp.name}" (${newApp.language}/${newApp.framework}) at ${newApp.path}\n`) +
-          chalk.dim('  Run `aaid init` to regenerate slash commands for the updated workspace.\n\n')
+          '\n' +
+          chalk.bold.green(`  ✓  Added "${newApp.name}" (${newApp.language}/${newApp.framework}) at ${newApp.path}\n`) +
+          chalk.dim('  aaid_artifacts/ created and slash commands updated — ready to use.\n\n')
         )
         return
       }
@@ -686,6 +806,12 @@ export function registerInitCommand(program: Command): void {
         const artifactManager = new ArtifactManager(projectRoot)
         await artifactManager.ensureStructure()
         await artifactManager.writeDefaultTemplate()
+        if (isWorkspaceMode && workspaceApps.length > 0) {
+          for (const app of workspaceApps) {
+            const appRoot = path.resolve(projectRoot, app.path)
+            await new ArtifactManager(appRoot).ensureStructure()
+          }
+        }
         spinner.succeed('aaid_artifacts/ structure created')
 
         // ----------------------------------------------------------------
@@ -713,13 +839,15 @@ export function registerInitCommand(program: Command): void {
             projectRoot,
             isWorkspaceMode ? workspaceApps : undefined,
           )
-          if (installed) {
+          if (installed > 0) {
             const hookDesc = isWorkspaceMode
-              ? `Pre-commit hook installed (workspace-aware — routes per app)`
+              ? installed > 1
+                ? `Pre-commit hook installed in ${installed} service repos (polyrepo workspace)`
+                : `Pre-commit hook installed (workspace-aware — routes per app)`
               : `Pre-commit hook installed (.git/hooks/pre-commit)`
             spinner.succeed(hookDesc)
           } else {
-            spinner.warn('No .git/hooks/ directory found — skipping pre-commit hook (not a git repo?)')
+            spinner.warn('No .git directory found — skipping pre-commit hook (not a git repo?)')
           }
         }
 

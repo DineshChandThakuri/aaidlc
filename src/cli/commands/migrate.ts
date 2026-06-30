@@ -196,10 +196,10 @@ export function registerMigrateCommand(program: Command): void {
         const projectRoot = process.cwd()
 
         // ── Check if artifacts already exist ─────────────────────────────
-        const planningDir = path.join(projectRoot, 'artifacts', 'planning')
+        const planningDir = path.join(projectRoot, 'aaid_artifacts', 'planning')
         const existingWarnings: string[] = []
         for (const key of requestedKeys) {
-          const p = path.join(planningDir, `${key}.md`)
+          const p = path.join(planningDir, key, `${key}.md`)
           if (await fs.pathExists(p)) existingWarnings.push(`${key}.md`)
         }
         if (existingWarnings.length > 0) {
@@ -227,9 +227,9 @@ export function registerMigrateCommand(program: Command): void {
         }
 
         const outputPaths: Record<string, string> = {
-          requirements: 'aaid_artifacts/planning/requirements.md',
-          architecture: 'aaid_artifacts/planning/architecture.md',
-          backlog:      'aaid_artifacts/planning/backlog.md',
+          requirements: 'aaid_artifacts/planning/requirements/requirements.md',
+          architecture: 'aaid_artifacts/planning/architecture/architecture.md',
+          backlog:      'aaid_artifacts/planning/backlog/backlog.md',
         }
 
         for (const key of requestedKeys) {

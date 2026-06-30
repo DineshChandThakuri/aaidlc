@@ -1,0 +1,233 @@
+import chalk from 'chalk'
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+interface Hint {
+  label: string
+  cmd: string
+  note?: string
+}
+
+interface HintConfig {
+  heading: string
+  hints: Hint[]
+  tip?: string
+}
+
+// ---------------------------------------------------------------------------
+// Hint definitions — keyed by workflow context
+// ---------------------------------------------------------------------------
+
+const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
+
+  // ── Planning phase ─────────────────────────────────────────────────────────
+
+  'pm-requirements': () => ({
+    heading: 'requirements generated',
+    hints: [
+      { label: 'BRD (CLI)',         cmd: 'aaid run pm --task brd' },
+      { label: 'BRD (chat)',        cmd: '/aaid-brd',              note: 'Claude Code / Copilot' },
+      { label: 'PRD (CLI)',         cmd: 'aaid run pm --task prd' },
+      { label: 'Skip to backlog',   cmd: 'aaid run pm --task backlog', note: 'if you have enough context' },
+    ],
+  }),
+
+  'pm-brd': () => ({
+    heading: 'BRD generated',
+    hints: [
+      { label: 'PRD (CLI)',         cmd: 'aaid run pm --task prd' },
+      { label: 'PRD (chat)',        cmd: '/aaid-prd',              note: 'Claude Code / Copilot' },
+      { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
+    ],
+  }),
+
+  'pm-prd': () => ({
+    heading: 'PRD generated',
+    hints: [
+      { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
+      { label: 'Backlog (chat)',    cmd: '/aaid-backlog',          note: 'Claude Code / Copilot' },
+      { label: 'SRS (CLI)',         cmd: 'aaid run pm --task srs', note: 'if formal spec needed' },
+    ],
+  }),
+
+  'pm-srs': () => ({
+    heading: 'SRS generated',
+    hints: [
+      { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
+      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+    ],
+  }),
+
+  'pm-backlog': () => ({
+    heading: 'backlog generated — all stories in sprint-status.yaml',
+    hints: [
+      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+      { label: 'Architecture (chat)',cmd: '/aaid-architecture',   note: 'Claude Code / Copilot' },
+    ],
+    tip: 'Open aaid_artifacts/sprint-status.yaml to review all epics and stories',
+  }),
+
+  'pm-gtm': () => ({
+    heading: 'GTM strategy generated',
+    hints: [
+      { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog', note: 'if not done yet' },
+      { label: 'Backlog (chat)',    cmd: '/aaid-backlog',          note: 'Claude Code / Copilot' },
+      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+    ],
+  }),
+
+  'pm-project-plan': () => ({
+    heading: 'project plan generated',
+    hints: [
+      { label: 'Requirements (CLI)',cmd: 'aaid run pm --task requirements' },
+      { label: 'Requirements (chat)',cmd: '/aaid-requirements',   note: 'Claude Code / Copilot' },
+      { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
+    ],
+  }),
+
+  'architect': () => ({
+    heading: 'architecture complete — planning phase done',
+    hints: [
+      { label: 'Plan Sprint 01',    cmd: 'aaid sprint plan' },
+      { label: 'Sprint board (chat)',cmd: '/aaid-sprint-board',   note: 'Claude Code / Copilot' },
+      { label: 'Review status',     cmd: 'aaid status' },
+    ],
+    tip: 'Run `aaid sprint plan` to select stories and start incremental delivery',
+  }),
+
+  // ── Sprint & story lifecycle ───────────────────────────────────────────────
+
+  'sprint-plan': () => ({
+    heading: 'sprint activated — start the first story',
+    hints: [
+      { label: 'Start story (CLI)', cmd: 'aaid story start STORY-001' },
+      { label: 'Sprint board (chat)',cmd: '/aaid-sprint-board',   note: 'Claude Code / Copilot' },
+      { label: 'View progress',     cmd: 'aaid sprint progress' },
+    ],
+  }),
+
+  'sprint-complete': () => ({
+    heading: 'sprint closed — plan the next sprint',
+    hints: [
+      { label: 'Plan next sprint',  cmd: 'aaid sprint plan' },
+      { label: 'Velocity history',  cmd: 'aaid sprint velocity' },
+    ],
+    tip: 'Remaining backlog stories are ready for the next sprint',
+  }),
+
+  'story-start': (meta) => ({
+    heading: `${meta.storyId ?? 'story'} started — run the dev agent`,
+    hints: [
+      { label: 'Dev agent',         cmd: `aaid run dev --story ${meta.storyId ?? 'STORY-ID'}` },
+      { label: 'In chat',           cmd: '/aaid-dev-story', note: 'Claude Code / Copilot' },
+    ],
+  }),
+
+  'dev-story': (meta) => ({
+    heading: `${meta.storyId ?? 'story'} implemented — run quality gates`,
+    hints: [
+      { label: 'All gates',         cmd: 'aaid gate run all' },
+      { label: 'Generate tests',    cmd: '/aaid-generate-tests', note: 'in Claude Code chat first' },
+    ],
+    tip: 'Story is in-review. Gates must pass before moving to QA',
+  }),
+
+  'gate-pass-all': () => ({
+    heading: 'all gates passed — ready for QA',
+    hints: [
+      { label: 'QA agent',          cmd: 'aaid run qa' },
+      { label: 'Security agent',    cmd: 'aaid run security' },
+      { label: 'Code review',       cmd: '/aaid-review-code', note: 'in chat' },
+    ],
+  }),
+
+  'run-qa': (_meta) => ({
+    heading: 'QA complete — run security check',
+    hints: [
+      { label: 'Security agent',    cmd: 'aaid run security' },
+      { label: 'Security gate',     cmd: 'aaid gate run security-scan' },
+    ],
+  }),
+
+  'run-security': (meta) => ({
+    heading: 'security check done — mark story done',
+    hints: [
+      { label: 'Mark done',         cmd: `aaid story done ${meta.storyId ?? 'STORY-ID'}` },
+      { label: 'Review code first', cmd: '/aaid-review-code', note: 'optional PM sign-off in chat' },
+    ],
+  }),
+
+  'story-done-more': (meta) => ({
+    heading: 'story done — start the next one',
+    hints: [
+      { label: 'Start next (CLI)',  cmd: `aaid story start ${meta.nextStoryId ?? 'STORY-ID'}` },
+      { label: 'Implement (chat)',  cmd: '/aaid-dev-story',       note: 'Claude Code / Copilot' },
+      { label: 'Sprint board',      cmd: 'aaid sprint status' },
+      { label: 'Daily standup',     cmd: 'aaid standup' },
+    ],
+  }),
+
+  'story-done-sprint-complete': () => ({
+    heading: 'all sprint stories done — close the sprint',
+    hints: [
+      { label: 'Complete sprint',   cmd: 'aaid sprint complete' },
+      { label: 'View velocity',     cmd: 'aaid sprint velocity' },
+    ],
+    tip: 'Run `aaid sprint complete` to calculate velocity and close the sprint',
+  }),
+
+  'story-blocked': (meta) => ({
+    heading: `${meta.storyId ?? 'story'} blocked — investigate before continuing`,
+    hints: [
+      { label: 'See all blockers',  cmd: 'aaid standup' },
+      { label: 'Defer instead',     cmd: `aaid sprint defer ${meta.storyId ?? 'STORY-ID'} "reason"` },
+    ],
+    tip: 'Fix the blocker then run `aaid story start` to resume',
+  }),
+
+  // ── DevOps ─────────────────────────────────────────────────────────────────
+
+  'run-devops': () => ({
+    heading: 'devops pipeline configured',
+    hints: [
+      { label: 'Sprint status',     cmd: 'aaid sprint status' },
+      { label: 'Close sprint',      cmd: 'aaid sprint complete', note: 'if all stories done' },
+    ],
+  }),
+}
+
+// ---------------------------------------------------------------------------
+// Renderer
+// ---------------------------------------------------------------------------
+
+export function printWorkflowHint(
+  context: string,
+  meta: Record<string, string> = {}
+): void {
+  const factory = HINTS[context]
+  if (!factory) return
+
+  const config = factory(meta)
+  const sep = chalk.dim('─'.repeat(58))
+
+  process.stdout.write(`\n  ${sep}\n`)
+  process.stdout.write(
+    `  ${chalk.bold.cyan('Next')}  ${chalk.dim(config.heading)}\n`
+  )
+  process.stdout.write(`  ${sep}\n`)
+
+  for (const h of config.hints) {
+    const note = h.note ? chalk.dim(`  — ${h.note}`) : ''
+    process.stdout.write(
+      `  ${chalk.dim('→')} ${chalk.white(h.label.padEnd(22))} ${chalk.cyan(h.cmd)}${note}\n`
+    )
+  }
+
+  if (config.tip) {
+    process.stdout.write(`\n  ${chalk.dim(config.tip)}\n`)
+  }
+
+  process.stdout.write('\n')
+}

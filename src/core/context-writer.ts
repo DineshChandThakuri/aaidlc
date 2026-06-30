@@ -3,6 +3,7 @@ import path from 'path'
 import type { AaidConfig } from '../types/config.types.js'
 import { stackLabel } from '../types/config.types.js'
 import type { StateCoordinator } from './state-coordinator.js'
+import { syncImplementationArtifacts } from './status-writer.js'
 
 const CONTEXT_START = '<!-- aaid-context-start -->'
 const CONTEXT_END   = '<!-- aaid-context-end -->'
@@ -100,12 +101,13 @@ export async function writeLiveContext(
     }
 
     // ── Planning artifacts present on disk ───────────────────────────────────
+    // New layout: planning/<base>/<base>.md  (co-located deliverable folders)
     const artifactsDir   = path.join(projectRoot, 'aaid_artifacts', 'planning')
-    const knownArtifacts = ['requirements.md', 'architecture.md', 'backlog.md', 'brd.md', 'prd.md']
+    const knownArtifacts = ['requirements', 'architecture', 'backlog', 'brd', 'prd']
     const present: string[] = []
-    for (const name of knownArtifacts) {
-      if (await fs.pathExists(path.join(artifactsDir, name))) {
-        present.push(name.replace('.md', ''))
+    for (const base of knownArtifacts) {
+      if (await fs.pathExists(path.join(artifactsDir, base, `${base}.md`))) {
+        present.push(base)
       }
     }
     if (present.length > 0) {
@@ -132,6 +134,8 @@ export async function writeLiveContext(
     } else {
       await fs.writeFile(claudeMdPath, block + '\n', 'utf8')
     }
+
+    await syncImplementationArtifacts(projectRoot, tracking, config.project.name)
   } catch {
     // Best-effort — never block the primary CLI operation
   }

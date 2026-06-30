@@ -78,9 +78,11 @@ export class ArtifactManager {
   }
 
   async ensureStructure(): Promise<void> {
-    await fs.ensureDir(path.join(this.artifactsRoot, 'planning', 'adrs'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'planning', 'architecture', 'adrs'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'implementation'))
-    await fs.ensureDir(path.join(this.artifactsRoot, 'tracking', 'stories'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'sprints'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'standups'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'logs'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'docs'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'templates'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'exports'))
@@ -94,49 +96,85 @@ export class ArtifactManager {
     await fs.outputFile(templatePath, DEFAULT_HTML_TEMPLATE, 'utf8')
   }
 
-  async todayFolder(): Promise<string> {
-    const today = new Date().toISOString().slice(0, 10)
-    const dir   = path.join(this.artifactsRoot, 'implementation', today)
-    await fs.ensureDir(path.join(dir, 'epics'))
-    await fs.ensureDir(path.join(dir, 'stories'))
-    return dir
+  // ── Versioning (git-free history) ──────────────────────────────────────────
+  /**
+   * Snapshot the current root-level files of a deliverable folder into
+   * `versions/vNNN-YYYY-MM-DD/` before they are overwritten. Keeps a full
+   * history for non-git users without disturbing the always-current root file.
+   * Pass `only` to snapshot a specific subset (e.g. dev-authored files).
+   */
+  private async snapshotVersion(deliverableDir: string, only?: string[]): Promise<void> {
+    if (!(await fs.pathExists(deliverableDir))) return
+    const entries = await fs.readdir(deliverableDir, { withFileTypes: true })
+    let files = entries.filter(e => e.isFile() && !e.name.startsWith('.')).map(e => e.name)
+    if (only) files = files.filter(f => only.includes(f))
+    if (files.length === 0) return
+
+    const versionsDir = path.join(deliverableDir, 'versions')
+    await fs.ensureDir(versionsDir)
+    const existing = (await fs.readdir(versionsDir)).filter(f => /^v\d{3}-/.test(f))
+    const n        = existing.length + 1
+    const date     = new Date().toISOString().slice(0, 10)
+    const snapDir  = path.join(versionsDir, `v${String(n).padStart(3, '0')}-${date}`)
+    await fs.ensureDir(snapDir)
+    for (const f of files) {
+      await fs.copy(path.join(deliverableDir, f), path.join(snapDir, f))
+    }
+  }
+
+  // ── Planning artifacts  →  planning/<base>/<base>.md (+ versions/) ──────────
+  private planningPaths(kind: ArtifactKind): { dir: string; file: string } {
+    const filename = PLANNING_FILENAMES[kind]
+    if (!filename) throw new Error(`Unknown planning artifact kind: ${kind}`)
+    const base = filename.replace(/\.md$/, '')
+    const dir  = path.join(this.artifactsRoot, 'planning', base)
+    return { dir, file: path.join(dir, filename) }
   }
 
   async writePlanningArtifact(kind: ArtifactKind, content: string): Promise<string> {
-    const filename = PLANNING_FILENAMES[kind]
-    if (!filename) throw new Error(`Unknown planning artifact kind: ${kind}`)
-    const filePath = path.join(this.artifactsRoot, 'planning', filename)
-    const now      = new Date().toISOString()
-    const header   = `---\nartifact: ${kind}\ngenerated_by: aaid\ncreated: ${now}\nupdated: ${now}\nstatus: draft\n---\n\n`
-    await fs.outputFile(filePath, header + content)
-    return filePath
+    const { dir, file } = this.planningPaths(kind)
+    await this.snapshotVersion(dir)
+    const now    = new Date().toISOString()
+    const header = `---\nartifact: ${kind}\ngenerated_by: aaid\ncreated: ${now}\nupdated: ${now}\nstatus: draft\n---\n\n`
+    await fs.outputFile(file, header + content)
+    return file
   }
 
   async readPlanningArtifact(kind: ArtifactKind): Promise<string | null> {
     const filename = PLANNING_FILENAMES[kind]
     if (!filename) return null
-    const filePath = path.join(this.artifactsRoot, 'planning', filename)
-    if (!(await fs.pathExists(filePath))) return null
-    return fs.readFile(filePath, 'utf8')
+    const { file } = this.planningPaths(kind)
+    if (!(await fs.pathExists(file))) return null
+    return fs.readFile(file, 'utf8')
+  }
+
+  // ── Implementation artifacts  →  implementation/<STORY-ID>/ ─────────────────
+  private storyDir(storyId: string): string {
+    return path.join(this.artifactsRoot, 'implementation', storyId)
   }
 
   async writeSprint(sprint: Sprint): Promise<string> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, `sprint-${String(sprint.number).padStart(2, '0')}.md`)
+    const dir      = path.join(this.artifactsRoot, 'sprints', sprint.id)
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, 'summary.md')
     await fs.outputFile(filePath, this.renderSprint(sprint))
     return filePath
   }
 
   async writeEpic(epic: Epic): Promise<string> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, 'epics', `${epic.id}.md`)
+    const dir      = path.join(this.artifactsRoot, 'implementation', '_epics')
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, `${epic.id}.md`)
     await fs.outputFile(filePath, this.renderEpic(epic))
     return filePath
   }
 
+  /** Dev-authored implementation record → implementation/<STORY-ID>/impl-notes.md */
   async writeStory(story: Story, options?: { implementationNotes?: string; satisfiedCriteria?: string[] }): Promise<string> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, 'stories', `${story.id}.md`)
+    const dir      = this.storyDir(story.id)
+    await this.snapshotVersion(dir, ['impl-notes.md', 'review.md'])
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, 'impl-notes.md')
     await fs.outputFile(filePath, this.renderStory(story, options))
     return filePath
   }
@@ -146,21 +184,25 @@ export class ArtifactManager {
   }
 
   async appendDailyLog(entry: string): Promise<void> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, 'daily-log.md')
+    const date     = new Date().toISOString().slice(0, 10)
+    const dir      = path.join(this.artifactsRoot, 'logs')
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, `daily-${date}.md`)
     await fs.appendFile(filePath, `\n- ${new Date().toISOString().slice(11, 16)} ${entry}`)
   }
 
   async appendChangelog(entry: ChangelogEntry): Promise<void> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, 'changelog.md')
-    const line     = `- ${entry.description} (${entry.agent}, ${entry.timestamp.slice(11, 16)})\n`
+    const dir      = path.join(this.artifactsRoot, 'logs')
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, 'changelog.md')
+    const line     = `- ${entry.timestamp.slice(0, 10)} ${entry.description} (${entry.agent})\n`
     await fs.appendFile(filePath, line)
   }
 
   async appendDeferred(item: DeferredItem): Promise<void> {
-    const today    = await this.todayFolder()
-    const filePath = path.join(today, 'deferred.md')
+    const dir      = path.join(this.artifactsRoot, 'logs')
+    await fs.ensureDir(dir)
+    const filePath = path.join(dir, 'deferred.md')
     const row      = `| ${item.id} | ${item.originalId} | ${item.reason} | ${item.deferredFrom} | ${item.revisitBy ?? '-'} |\n`
     await fs.appendFile(filePath, row)
   }
@@ -168,13 +210,13 @@ export class ArtifactManager {
   async writeADR(number: number, title: string, content: string): Promise<string> {
     const slug     = title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
     const filename = `ADR-${String(number).padStart(3, '0')}-${slug}.md`
-    const filePath = path.join(this.artifactsRoot, 'planning', 'adrs', filename)
+    const filePath = path.join(this.artifactsRoot, 'planning', 'architecture', 'adrs', filename)
     await fs.outputFile(filePath, content)
     return filePath
   }
 
   async nextAdrNumber(): Promise<number> {
-    const adrsDir = path.join(this.artifactsRoot, 'planning', 'adrs')
+    const adrsDir = path.join(this.artifactsRoot, 'planning', 'architecture', 'adrs')
     await fs.ensureDir(adrsDir)
     const files = await fs.readdir(adrsDir)
     const adrs  = files.filter(f => /^ADR-\d+/.test(f))

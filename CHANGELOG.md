@@ -7,6 +7,339 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.7.0] — 2026-06-30
+
+### Changed — artifact directory restructure (BREAKING for on-disk layout)
+
+The `aaid_artifacts/` tree is reorganised into **co-located, versioned deliverable folders**. `.aaid/state.json` remains the machine source of truth; the artifact tree is its human-readable projection.
+
+**New layout:**
+
+```
+aaid_artifacts/
+├── project-context.md              # static rules spine (optional, agent-read)
+├── sprint-status.yaml
+├── planning/
+│   ├── prd/{ prd.md, review.md, versions/vNNN-YYYY-MM-DD/ }
+│   ├── brd/ · requirements/ · backlog/ · gtm/ · …   (folder per deliverable)
+│   └── architecture/
+│       ├── architecture.md
+│       ├── arch-views.md           # AAID diagram set: System Map / Module Map /
+│       │                           #   Data Flow / Dependency Graph (Mermaid)
+│       ├── archdeck.html           # optional presentable slide deck
+│       ├── adrs/                   # moved here from planning/adrs/
+│       └── components/
+├── implementation/
+│   └── {STORY-ID}/{ story.md, impl-notes.md, review.md, versions/ }
+├── sprints/{SPRINT-ID}/{ summary.md, retrospective.md }
+├── standups/YYYY-MM-DD.md
+├── reviews/YYYY-MM-DD-{hint}.md     # /aaid-review-code, /aaid-debug logs
+├── logs/{ daily-*.md, changelog.md, deferred.md }
+├── docs/ · templates/ · exports/
+```
+
+**Key changes:**
+- **Co-located deliverables** — each planning artifact lives in its own folder alongside its `review.md` and version history. Portable, reviewable as a unit.
+- **Git-free versioning** — regenerating an artifact snapshots the prior copy into `versions/vNNN-YYYY-MM-DD/` before overwriting. The current file always stays at the known root path (`planning/prd/prd.md`), so "where is the current X" is never ambiguous. Works without git for non-git users.
+- **Per-story folders** — `implementation/{STORY-ID}/` replaces both the dead `tracking/stories/` and the dated `implementation/{date}/stories/` buckets. `story.md` (live mirror, maintained by `status-writer`) + `impl-notes.md` (dev agent output) + `review.md` co-locate.
+- **ADRs** moved under `planning/architecture/adrs/`.
+- **`arch-views.md`** — AAID's own four-view diagram set (System Map, Module Map, Data Flow, Dependency Graph), distinct from BMAD's C4 file. **`deck.html` → `archdeck.html`.**
+- **Append logs** (`daily-*`, `changelog`, `deferred`) consolidated under `logs/`; ad-hoc chat review/debug outputs go to `reviews/`.
+
+**Workspace mode unchanged:** workspace-level planning lives at the root `aaid_artifacts/`; app-level architecture, implementation, and docs live inside each app directory (resolved via cwd, as today). The new folder layout applies identically at both levels.
+
+### Added
+
+- **`aaid restructure`** — one-time migrator from the legacy flat layout to the v0.7.0 layout. Moves flat planning files into folders, relocates `planning/adrs/` → `planning/architecture/adrs/`, and converts `implementation-artifacts/{id}-{slug}.md` → `implementation/{STORY-ID}/story.md`. Non-destructive; leaves legacy dated folders in place. Supports `--dry-run`.
+
+---
+
+## [0.6.13] — 2026-06-27
+
+### Changed
+
+- **CLI workflow hints now suggest both CLI and chat commands** for planning phase transitions
+
+  Previously, hints shown after `aaid run pm --task *` and `aaid run architect` only referenced CLI commands. All planning hints now include the equivalent `/aaid-*` chat command with a `Claude Code / Copilot` note, so users know they can continue in chat or in the terminal interchangeably:
+  - `pm-requirements` → adds `/aaid-brd` chat option
+  - `pm-brd` → adds `/aaid-prd` chat option
+  - `pm-prd` → adds `/aaid-backlog` chat option
+  - `pm-backlog` → adds `/aaid-architecture` chat option
+  - `pm-gtm` → adds `/aaid-backlog` chat option
+  - `pm-project-plan` → adds `/aaid-requirements` chat option
+  - `architect` → adds `/aaid-sprint-board` chat option
+  - `sprint-plan` → adds `/aaid-sprint-board` chat option
+  - `story-done-more` → adds `/aaid-dev-story` chat option for implementing next story in chat
+
+- **`aaid init` no longer creates `aaid_artifacts/tracking/stories/`**
+
+  The `tracking/stories/` folder was created on init but never written to by any CLI command (runtime code writes dated snapshots to `implementation/{date}/stories/` and live files to `implementation-artifacts/`). Removed from `ensureStructure()` to avoid confusing empty folders. `implementation-artifacts/` is now explicitly created on init instead, since it is the canonical per-story artifact location.
+
+- **`/aaid-write-story` save path corrected**
+
+  The chat command template previously instructed the AI to save written stories to `aaid_artifacts/tracking/stories/[STORY-ID].md`. Updated to `aaid_artifacts/implementation-artifacts/[STORY-ID]-[slug].md` so AI-written stories land in the same location that `status-writer.ts` auto-maintains, keeping all per-story files in one place.
+
+---
+
+## [0.6.12] — 2026-06-26
+
+### Added
+
+- **Workflow guidance — "What's next" hints** at every phase transition
+
+  AAIDLC now actively guides users to the next step after each command, matching the conversational suggestion style popularised by BMAD.
+
+  **CLI hint boxes** — printed to stdout after every state-mutating command:
+  - `aaid run pm --task <X>` → suggests next PM task or architect
+  - `aaid run architect` → suggests `aaid sprint plan`
+  - `aaid run qa` → suggests security agent
+  - `aaid run security` → suggests `aaid story done`
+  - `aaid run devops` → suggests sprint close
+  - `aaid run dev --story` → suggests gates + test generation
+  - `aaid sprint plan` → suggests `aaid story start`
+  - `aaid sprint complete` → suggests next sprint plan
+  - `aaid story start` → suggests dev agent
+  - `aaid story done` → smart: suggests next story (if sprint still has backlog) or `aaid sprint complete` (if all done)
+  - `aaid story block` → suggests standup + defer options
+  - `aaid gate run all` → suggests QA agent (non-staged mode only)
+
+  All hints rendered as a formatted box with `→ Label   command — note` rows via `printWorkflowHint()` in `src/core/next-steps.ts`.
+
+  **Chat command "What's next" sections** — conversational guidance appended to 8 slash command templates in `src/core/command-generator.ts`:
+  - `/aaid-requirements` → suggests BRD / PRD / backlog
+  - `/aaid-prd` → suggests backlog
+  - `/aaid-backlog` → suggests architect
+  - `/aaid-architecture` → suggests `aaid sprint plan`
+  - `/aaid-dev-story` → suggests test generation + gates
+  - `/aaid-generate-tests` → suggests coverage gate + code review
+  - `/aaid-review-code` → conditional: APPROVED → `aaid story done`; CHANGES_REQUESTED → fix and re-review
+  - `/aaid-sprint-plan` (Step 5) → updated to conversational tone; fixed `/aaid-standup` → `/aaid-status`
+
+---
+
+## [0.6.11] — 2026-06-26
+
+### Added
+
+- **Auto-generated `aaid_artifacts/sprint-status.yaml`** — human-readable YAML tracking file maintained automatically alongside `.aaid/state.json`
+
+  Inspired by BMAD method's `sprint-status.yaml`. Written on every state mutation (story start/done/block, sprint plan/complete) via `writeLiveContext`.
+
+  Structure:
+  - Comments header with STATUS DEFINITIONS and CLI command reference for each transition
+  - Document metadata: `generated`, `last_updated` with narrative note (e.g. `3/12 stories done, 2 in-progress`), `project`, `active_sprint`, `story_location`
+  - `development_status:` block organised by epic, each epic labelled with its title
+  - Epic status **derived from stories** (not from stored `epic.status`): `done` when all stories done, `in-progress` when any active, `backlog` otherwise
+  - Story entries as `STORY-ID-slug: status` — one line per story, git-diff friendly
+  - Inline comments for story points and blocked reason
+
+  Example:
+  ```yaml
+  EPIC-01: in-progress
+  STORY-001-user-auth-api: done         # 5 pts
+  STORY-002-user-profile-completion: in-progress  # 3 pts
+  STORY-003-session-management: blocked  # BLOCKED: waiting on Redis provisioning
+  ```
+
+- **Auto-generated per-story markdown files** at `aaid_artifacts/implementation-artifacts/{STORY-ID}-{slug}.md`
+
+  One file per story, updated on every state change. Structure mirrors BMAD's individual story files:
+  - YAML frontmatter: `story_id`, `epic_id`, `sprint`, `status`, `story_points`, `completed_at` / `updated_at`
+  - Metadata table: epic, sprint, status, story points
+  - User story in full (as a / I want / so that)
+  - Acceptance criteria with checkboxes — auto-checked when story status is `done`
+  - Blocker section (shown only when `status: blocked`)
+  - Deferred section (shown only when `status: deferred`)
+  - Dates: created, last updated, completed
+
+  Both files are generated by the new `src/core/status-writer.ts` module via `syncImplementationArtifacts()`, hooked into `writeLiveContext` so they stay current without any extra commands.
+
+---
+
+## [0.6.10] — 2026-06-26
+
+### Added
+
+- **`aaid standup` — daily standup CLI command**
+
+  Produces a structured Yesterday / Today / Blockers standup report for the active sprint, directly from `.aaid/state.json`.
+
+  - **Fast mode (default)**: reads sprint state, categorises stories (done last 48h, in-progress, in-review, blocked), renders coloured standup report, shows sprint health with AT RISK flag when < 60% complete with < 5 days remaining
+  - **`--full` flag**: AI-orchestrated standup — invokes four agent roles (Dev, QA, Security, Architect) sequentially using the orchestrator pattern; each agent receives the cumulative context of all prior agents' updates, enabling genuine cross-agent awareness in a single standup run
+  - **`--save` flag**: persists the report to `aaid_artifacts/standups/YYYY-MM-DD.md` (ANSI codes stripped)
+  - Graceful no-sprint handling: warns and exits cleanly when no sprint is active
+
+- **`/aaid-daily-standup` chat command**
+
+  New slash command for Claude Code and GitHub Copilot that runs a full AI standup orchestration in the chat window:
+  - Reads `.aaid/state.json` for current sprint state
+  - Speaks from Dev, QA, Security, and Architect roles in sequence — each role informed by what prior agents said
+  - Outputs sprint health summary with AT RISK detection
+  - Offers conversational story-status updates at the end (applied directly to `state.json`)
+
+### Changed
+
+- **`/aaid-standup` chat command renamed to `/aaid-status`** — the existing sprint-state reader is now `/aaid-status` which better reflects its purpose (quick project health check). The `/aaid-daily-standup` command is the new full standup experience.
+- `aaid --version` now reports `0.6.10`
+
+---
+
+## [0.6.9] — 2026-06-24
+
+### Added
+
+- **Full .NET / C# stack support**
+
+  C# was already a recognised language; this release makes it a first-class citizen with feature parity to TypeScript, Python, Java, and Go.
+
+  **`aaid init` — 8 .NET framework choices** (was 2):
+  - ASP.NET Core (MVC / Web API)
+  - Minimal API
+  - Blazor Server
+  - Blazor WebAssembly
+  - gRPC Service
+  - MAUI (Mobile / Desktop)
+  - WPF
+  - Console / Class Library
+
+  **Code-standards gate** — new for .NET:
+  - EF Core N+1 query detection inside loops (`FindAsync`, `ToListAsync`, `FirstOrDefaultAsync`, etc.)
+  - Source-root fallback: scans the project root (skipping `bin/`, `obj/`, `TestResults/`) when no `src/` directory exists, which is normal for .NET project layouts
+
+  **Test-coverage gate** — new for .NET:
+  - Reads Cobertura XML from `TestResults/**/coverage.cobertura.xml` (produced by `dotnet test --collect:"XPlat Code Coverage"`)
+  - Remediation message updated to `dotnet test` + coverlet instructions
+
+  **Security-scan gate** — new for .NET:
+  - Dependency audit via `dotnet list package --vulnerable` (built into .NET 5+ SDK, no extra install)
+  - ASP.NET Core security-header detection: checks for `UseHsts`, `UseHttpsRedirection`, `AddHsts`, `NWebsec` in `Program.cs` / `Startup.cs`
+  - Scans `Program.cs` and `Startup.cs` as entry-point files in the header check
+
+---
+
+## [0.6.8] — 2026-06-24
+
+### Added
+
+- **`aaid index` — codebase symbol index + dependency graph**
+
+  Builds a structural map of your codebase so CLI agents receive precise project context instead of starting from zero on every run. No new dependencies — uses pure regex extraction, zero native modules required.
+
+  **Level 1 — Symbol index** (`.aaid/codeindex.json` + `.aaid/repomap.md`):
+  Walks the source tree for all 8 supported languages, extracts per-file exports (classes, functions, interfaces, types, enums), and generates a compact repomap. The repomap groups files by directory and lists each file's exported symbols and its dependencies in ~3 lines per file — typically 2,000–4,000 tokens for a mid-size codebase.
+
+  **Level 2 — Dependency graph** (stored inside `codeindex.json`):
+  Resolves local imports (`./`, `../`) to actual file paths, building a forward dependency map (`file → files it imports`) and a reverse map (`file → files that import it`). Used by reviewer and security agents to understand impact radius of changes.
+
+  **CLI:**
+  ```
+  aaid index           # full build on first run, incremental thereafter
+  aaid index --full    # force full rebuild
+  aaid index --status  # show age, file count, and staleness without rebuilding
+  ```
+
+  **Incremental updates**: only re-parses files whose `mtime` changed since the last build — typically runs in milliseconds on established projects.
+
+  **Agent integration**: all CLI agents (`dev`, `qa`, `security`, `reviewer`, `architect`, `docs`, `devops`) automatically include the repomap in their system prompt when `.aaid/repomap.md` exists. If the index is stale (files modified since last build or older than 24 hours), a warning is inlined in the repomap header — the agent run is never blocked.
+
+  **Token impact**: agents that previously received no codebase context now get a ~3,000-token structural overview instead of asking questions to discover file locations. Agents that previously read 5–10 full files to understand structure can now target only the relevant ones — typical input token reduction of 50–70% on established projects.
+
+  Supports all 8 languages: TypeScript, JavaScript, Python, Java, PHP, Go, Ruby, Rust, C#.
+
+---
+
+## [0.6.7] — 2026-06-23
+
+### Added
+
+- **`aaid init --copilot`** — generates GitHub Copilot Chat prompt files for an already-initialised project. Running the command produces:
+  - **`.github/prompts/aaid-*.prompt.md`** — all 30 aaidlc prompts in Copilot's reusable-prompt format. Type `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat to invoke them, the same way Claude Code users type `/aaid-requirements`.
+  - **`.github/copilot-instructions.md`** — workspace-level Copilot instructions containing project name, stack, patterns, the full prompt list, and guidance on which files to include as context (`#file:.aaid/state.json`, `#file:aaid_artifacts/planning/requirements.md`, etc.).
+
+  File-save instructions inside each prompt are adapted for Copilot's constraints: instead of "write to disk using your file tools" (which Claude Code executes automatically), they read "copy the output and save it manually to `<path>`". Content generation quality is identical; the difference is that Copilot users copy output to disk rather than having it written automatically.
+
+  **Coverage vs Claude Code**: planning interviews, code generation, architecture, reviews, and DevOps commands work fully. State-mutating commands (`/aaid-sprint-plan`, `/aaid-story-update`) display correctly but require the `aaid` CLI for the write-back step.
+
+  Workspace mode is respected — per-app prompts include the workspace service selector preamble.
+
+  Re-run `aaid init --copilot` any time to regenerate (e.g. after adding a new service with `--add-service`).
+
+---
+
+## [0.6.6] — 2026-06-23
+
+### Fixed
+
+- **Pre-commit hook: polyrepo workspace support** — workspaces where each service has its own `.git` repository (polyrepo) now get a pre-commit hook installed correctly. Previously `aaid init` checked only for `.git` at the workspace root; in a polyrepo that directory doesn't exist, so hook installation was silently skipped with "not a git repo?". Now `aaid init` detects the polyrepo pattern and installs a targeted hook inside each service's `.git/hooks/` directory. Each per-service hook navigates to the workspace root (via a relative path) before running `aaid gate run ... --app <name>`, so `aaid.config.yaml` is always found. The success message shows "Pre-commit hook installed in N service repos (polyrepo workspace)" confirming how many services received the hook.
+
+---
+
+## [0.6.5] — 2026-06-23
+
+### Fixed
+
+- **Pre-commit hook not installed when `.git/hooks/` directory is missing** — `aaid init` silently skipped hook installation if the `.git/hooks/` subdirectory did not exist (common in freshly cloned repos or repos initialised outside Git clients). The check now validates that `.git/` exists (confirming it is a git repo), then creates `.git/hooks/` automatically before writing the hook.
+
+---
+
+## [0.6.4] — 2026-06-22
+
+### Fixed
+
+- **Pre-commit hook PATH broken on Windows** — the hook used `npm config get prefix` to locate the `aaid` binary, but on Windows this returns a backslash path (`C:\Users\...\npm`) that Git Bash (sh) cannot resolve. `aaid` was never found, causing the hook to silently fall back to `npx` (slow) or skip gates entirely. Fixed by detecting Git Bash via `cygpath` and converting the Windows path to a POSIX path before appending `/bin` to `$PATH`. The hook now reliably finds the globally-installed `aaid` binary on Windows.
+
+  To apply the fix to an existing project: run `aaid init --hook-only` to reinstall the hook.
+
+---
+
+## [0.6.3] — 2026-06-22
+
+### Added
+
+- **`/aaid-sprint-plan` slash command** — interactive sprint planning entirely from VS Code chat. Previously the only way to plan a sprint was `aaid sprint plan` from the terminal. The new command reads state.json, displays the full backlog grouped by epic, asks for sprint goal and duration, lets you select stories by number or ID, shows a confirmation summary with total points, then writes the sprint directly to state.json and sets `currentSprintId`. Users who work entirely inside Claude Code no longer need to drop to the terminal to plan a sprint.
+
+- **`/aaid-backlog-groom` epic management (Step 4)** — backlog grooming sessions now include an epic management step. After the grooming output is produced, the command asks if you want to create new epics, assigns the next available `EPIC-00N` ID, writes them to `tracking.epics[]` in state.json, optionally assigns new stories to those epics, and marks any fully-completed epics as done. Previously epic creation was only possible via `aaid epic add` in the terminal.
+
+### Fixed
+
+- **`aaid init --add-service` now fully self-contained** — previously it updated `aaid.config.yaml` and then told you to run `aaid init` again to complete setup. It now does all three steps itself:
+  1. Adds the new app to `aaid.config.yaml`
+  2. Creates `aaid_artifacts/` directory structure inside the new app's path
+  3. Regenerates all `.claude/commands/` slash commands for the full updated workspace (with the new app included in the workspace preamble)
+
+  No second `aaid init` needed. The new service is fully wired up in one command.
+
+### Changed
+
+- Total slash commands: **29 → 30**.
+- Recommended greenfield flow in README updated to include `/aaid-sprint-plan` after `/aaid-backlog`.
+
+---
+
+## [0.6.2] — 2026-06-22
+
+### Changed
+
+- **`/aaid-requirements` incremental mode** — the command now checks for an existing `aaid_artifacts/planning/requirements.md` before starting the interview. If the file exists, it reads it silently and asks only "What is the new feature or change in scope?" — then appends new epics, stories, NFRs, and open questions under a dated `## Feature Addition — [name] — [date]` heading. The full 8-question interview only runs when the file does not exist. Running `/aaid-requirements` on an established project no longer risks overwriting prior requirements.
+
+- **`/aaid-architecture` incremental mode** — same pattern for `aaid_artifacts/planning/architecture.md`. On an existing file, asks what changed and appends only the affected sections (new ADRs, new components, new API endpoints, updated data model) under a dated `## Architecture Update — [name] — [date]` heading. Full generation only on first run.
+
+---
+
+## [0.6.1] — 2026-06-22
+
+### Fixed
+
+- **`aaid init` workspace artifact gap** — in workspace mode, `aaid init` now creates `aaid_artifacts/` directory structure inside every app directory (not just the workspace root). Previously per-app `aaid_artifacts/` directories were only created lazily when implementation commands first ran, causing `aaid status` and gate checks to report missing artifact directories on freshly-initialised workspace apps.
+
+- **`/aaid-scaffold` per-app save path in workspace mode** — the scaffold summary now saves to `{selected-app-path}/aaid_artifacts/planning/scaffold.md` instead of the workspace-root `aaid_artifacts/planning/scaffold.md`. Previously running `/aaid-scaffold` on a second app would silently overwrite the first app's scaffold.md.
+
+- **`/aaid-pattern-audit` per-app save path in workspace mode** — same fix: audit report saves to `{selected-app-path}/aaid_artifacts/planning/pattern-audit.md`. Multiple apps each retain their own audit independent of each other.
+
+- **`workspaceAppSelector` preamble** — the workspace preamble prepended to per-app commands now explicitly states the per-app planning artifact path (`{selected-app-path}/aaid_artifacts/planning/`) alongside the existing implementation path guidance.
+
+---
+
 ## [0.6.0] — 2026-06-21
 
 ### Added

@@ -8,6 +8,7 @@ import { TrackingManager } from '../../core/tracking-manager.js'
 import { StoryBridge } from '../../core/story-bridge.js'
 import { createAIClient } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
+import { printWorkflowHint } from '../../core/next-steps.js'
 import { PmAgent } from '../../agents/pm/pm.agent.js'
 import { ArchitectAgent } from '../../agents/architect.agent.js'
 import { DevAgent } from '../../agents/dev.agent.js'
@@ -111,6 +112,7 @@ async function runPmTask(
   )
 
   logger.success(`PM task "${task}" complete`)
+  printWorkflowHint(`pm-${task}`)
 }
 
 function mapTaskToPhase(task: string): import('../../types/agent.types.js').SDLCPhase {
@@ -176,6 +178,7 @@ async function runDevStory(
     const devOutput = bridge.parseDevOutput(storyId, output.content)
     await bridge.applyDevOutput(devOutput)
     spinner.succeed(`Story ${storyId} implemented and moved to in-review`)
+    printWorkflowHint('dev-story', { storyId })
 
     // Persist phase result
     await contextManager.saveContext(
@@ -232,6 +235,13 @@ async function runAgent(
   )
 
   logger.success(`Agent "${agentName}" complete`)
+
+  const hintKey = agentName === 'architect' ? 'architect'
+    : agentName === 'qa'      ? 'run-qa'
+    : agentName === 'security'? 'run-security'
+    : agentName === 'devops'  ? 'run-devops'
+    : null
+  if (hintKey) printWorkflowHint(hintKey)
 }
 
 // ---------------------------------------------------------------------------

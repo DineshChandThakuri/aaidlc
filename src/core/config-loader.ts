@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { AaidConfig, LanguageType, FrameworkType, SeverityLevel, AIProvider } from '../types/config.types.js'
 
 const LANGUAGES = ['typescript', 'python', 'java', 'php', 'go', 'csharp', 'ruby', 'rust'] as [LanguageType, ...LanguageType[]]
-const FRAMEWORKS = ['react','nextjs','vue','nuxt','angular','svelte','nestjs','express','fastify','django','fastapi','flask','spring-boot','quarkus','laravel','symfony','gin','echo','fiber','aspnet-core','rails','axum','actix','none'] as [FrameworkType, ...FrameworkType[]]
+const FRAMEWORKS = ['react','nextjs','vue','nuxt','angular','svelte','nestjs','express','fastify','django','fastapi','flask','spring-boot','quarkus','laravel','symfony','gin','echo','fiber','aspnet-core','blazor-server','blazor-wasm','minimal-api','grpc','maui','wpf','rails','axum','actix','none'] as [FrameworkType, ...FrameworkType[]]
 
 const gateConfigSchema = z.object({
   enabled: z.boolean().default(true),

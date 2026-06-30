@@ -7,6 +7,7 @@ import { StateCoordinator } from '../../core/state-coordinator.js'
 import { TrackingManager } from '../../core/tracking-manager.js'
 import { writeLiveContext } from '../../core/context-writer.js'
 import { logger } from '../../core/logger.js'
+import { printWorkflowHint } from '../../core/next-steps.js'
 import type { Sprint, Story, ItemStatus, ProjectStatus } from '../../types/artifact.types.js'
 
 const FIBONACCI = [1, 2, 3, 5, 8, 13, 21]
@@ -301,6 +302,7 @@ export function registerSprintCommand(program: Command): void {
             await trackingManager.activateSprint(proposedSprint.id)
             logger.success(`Sprint ${proposedSprint.id} created and activated.`)
             void writeLiveContext(projectRoot, config, coordinator)
+            printWorkflowHint('sprint-plan')
             break
           }
 
@@ -349,6 +351,7 @@ export function registerSprintCommand(program: Command): void {
             spinner.stop()
             await completeSprint(activeSprint, sprintStories, trackingManager)
             void writeLiveContext(projectRoot, config, coordinator)
+            printWorkflowHint('sprint-complete')
             break
           }
 
@@ -505,6 +508,7 @@ export function registerSprintCommand(program: Command): void {
             await trackingManager.updateStoryStatus(storyId, 'in-progress')
             logger.success(`Story ${storyId} started (in-progress).`)
             void writeLiveContext(projectRoot, config, coordinator)
+            printWorkflowHint('story-start', { storyId })
             break
           }
 
@@ -527,6 +531,22 @@ export function registerSprintCommand(program: Command): void {
             await trackingManager.updateStoryStatus(storyId, 'done')
             logger.success(`Story ${storyId} marked done.`)
             void writeLiveContext(projectRoot, config, coordinator)
+            {
+              const fresh = (await coordinator.load()).tracking
+              const sprintId = fresh.currentSprintId
+              const activeSprint = sprintId ? fresh.sprints.find(s => s.id === sprintId) : undefined
+              const remaining = activeSprint
+                ? fresh.stories.filter(s =>
+                    activeSprint.committedStoryIds.includes(s.id) && s.status !== 'done'
+                  )
+                : []
+              if (remaining.length === 0) {
+                printWorkflowHint('story-done-sprint-complete')
+              } else {
+                const nextStoryId = remaining.find(s => s.status === 'backlog')?.id
+                printWorkflowHint('story-done-more', nextStoryId ? { nextStoryId } : {})
+              }
+            }
             break
           }
 
@@ -539,6 +559,7 @@ export function registerSprintCommand(program: Command): void {
             })
             logger.warn(`Story ${storyId} blocked: ${blockReason}`)
             void writeLiveContext(projectRoot, config, coordinator)
+            printWorkflowHint('story-blocked', { storyId })
             break
           }
 

@@ -35,7 +35,8 @@ export class DesignReviewGate extends BaseGate {
       return { check: 'adr-exists', passed: true, severity: 'low', detail: 'ADR requirement disabled in config' }
     }
     const adrDirs = [
-      path.join(process.cwd(), 'artifacts', 'planning', 'adrs'),
+      path.join(process.cwd(), 'aaid_artifacts', 'planning', 'architecture', 'adrs'),
+      path.join(process.cwd(), 'aaid_artifacts', 'planning', 'adrs'),
       path.join(process.cwd(), 'docs', 'adrs'),
       path.join(process.cwd(), '.aaid', 'adrs'),
     ]
@@ -55,7 +56,7 @@ export class DesignReviewGate extends BaseGate {
       detail:     'No Architecture Decision Records found',
       remediation: [
         'Run: aaid run architect — to generate ADRs',
-        'Or create an ADR manually in aaid_artifacts/planning/adrs/ADR-001-<title>.md',
+        'Or create an ADR manually in aaid_artifacts/planning/architecture/adrs/ADR-001-<title>.md',
       ],
     }
   }

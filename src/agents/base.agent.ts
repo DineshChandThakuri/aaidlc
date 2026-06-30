@@ -3,6 +3,7 @@ import type { ContextManager } from '../core/context-manager.js'
 import type { AaidConfig, AgentName } from '../types/config.types.js'
 import type { ContextEnvelope, AgentOutput } from '../types/agent.types.js'
 import { logger } from '../core/logger.js'
+import { loadRepomapForAgent } from '../core/indexer.js'
 
 export abstract class BaseAgent {
   abstract readonly name: AgentName
@@ -37,9 +38,15 @@ export abstract class BaseAgent {
 
   async run(envelope: ContextEnvelope, instruction: string): Promise<AgentOutput> {
     logger.agent(this.name, instruction.slice(0, 60))
-    const systemPrompt = this.buildSystemPrompt(envelope)
-    let raw = ''
+    let systemPrompt = this.buildSystemPrompt(envelope)
 
+    // Inject codebase map when available (built by `aaid index`)
+    const repomap = await loadRepomapForAgent(process.cwd())
+    if (repomap) {
+      systemPrompt = `${systemPrompt}\n\n---\n\n## Codebase Structure\n\n${repomap}`
+    }
+
+    let raw = ''
     await this.aiClient.stream(systemPrompt, instruction, chunk => {
       raw += chunk
       logger.stream(chunk)

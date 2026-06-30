@@ -1,6 +1,6 @@
 {
   "name": "aaidlc",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Agentic AI Development Life Cycle — specialized AI agents, enforced quality gates, and multi-LLM support for every phase of software delivery",
   "main": "dist/index.js",
   "bin": {

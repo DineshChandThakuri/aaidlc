@@ -46,9 +46,9 @@ function saveToDatedLog(filenameHint: string): string {
 ## Step 3 — Save
 
 Determine today's date in YYYY-MM-DD format and write the output to:
-**\`aaid_artifacts/implementation/[today]/${filenameHint}.md\`**
+**\`aaid_artifacts/reviews/[today]-${filenameHint}.md\`**
 
-After saving, confirm with one line: \`✓ Saved → aaid_artifacts/implementation/[date]/${filenameHint}.md\``
+After saving, confirm with one line: \`✓ Saved → aaid_artifacts/reviews/[date]-${filenameHint}.md\``
 }
 
 // ─── Templates ────────────────────────────────────────────────────────────────
@@ -57,6 +57,44 @@ function requirementsCommand(opts: CommandGeneratorOptions): string {
   return `You are a Principal Product Manager and Business Analyst with 15+ years of experience delivering enterprise software products across SaaS, fintech, healthtech, and e-commerce verticals. Your specialty is translating vague business ideas into crisp, actionable requirements artefacts that engineering teams can execute without ambiguity.
 
 **Project context:** ${opts.projectName} (${opts.stack})
+
+---
+
+## Step 0 — Check existing state
+
+Before doing anything else, check whether \`aaid_artifacts/planning/requirements/requirements.md\` exists.
+
+### If the file EXISTS — Update mode
+
+Read it silently. Then say:
+
+> "I can see you already have requirements captured for **${opts.projectName}**. What is the new feature or change in scope you'd like to add?"
+
+Wait for the answer. Then produce **only** the sections relevant to this addition:
+
+- **New Epics** (if any) — same E-XX format, continuing the numbering from the existing document
+- **New User Stories** — US-XX-YY format, continuing numbering
+- **New or changed Non-Functional Requirements** — NFR-XX format
+- **New Open Questions** — OQ-XX format
+- **A brief "Change summary"** (2–3 sentences) explaining what was added and why
+
+Then append the new content to the end of the file under this heading:
+
+\`\`\`
+## Feature Addition — [feature name] — [today's date]
+\`\`\`
+
+Confirm with: \`✓ Appended to aaid_artifacts/planning/requirements/requirements.md\`
+
+Then ask: "Would you like me to create user stories for this feature? Run \`aaid story add\` from the terminal or use \`/aaid-write-story\` for a guided story."
+
+**Stop here. Do not run the full interview below.**
+
+---
+
+### If the file DOES NOT EXIST — First-time mode
+
+Proceed to Step 1.
 
 ---
 
@@ -109,7 +147,19 @@ Produce the following sections in order using the exact heading names shown.
 Group by category using NFR-XX numbering: Performance, Scalability, Security, Availability, Maintainability, Usability, Internationalisation. Replace vague qualifiers ("fast", "easy") with measurable definitions.
 
 ### Open Questions
-OQ-XX: [Question] — *Owner: [role]* — *Deadline: [sprint or date]*${saveToFile('aaid_artifacts/planning/requirements.md')}
+OQ-XX: [Question] — *Owner: [role]* — *Deadline: [sprint or date]*${saveToFile('aaid_artifacts/planning/requirements/requirements.md')}
+
+---
+
+## What's next?
+
+Requirements are captured. Here's what I recommend doing next:
+
+1. **Business Requirements Document** — deeper stakeholder alignment → run \`aaid run pm --task brd\` or say "create the BRD"
+2. **Product Requirements Document** — feature specifications for engineering → run \`aaid run pm --task prd\` or say "create the PRD"
+3. **Skip straight to backlog** — if you have enough context → run \`aaid run pm --task backlog\` or say "create the backlog"
+
+**Would you like me to start with any of these now?** Just say which one and I'll proceed.
 `
 }
 
@@ -175,7 +225,7 @@ Minimum 15 requirements covering functional capabilities, data management, integ
 
 ### Risks and Mitigations
 6–10 business-level risks. For each:
-- **BR-R-XX**: Description — Probability: H/M/L — Business Impact: H/M/L — Mitigation — Escalation Trigger${saveToFile('aaid_artifacts/planning/brd.md')}
+- **BR-R-XX**: Description — Probability: H/M/L — Business Impact: H/M/L — Mitigation — Escalation Trigger${saveToFile('aaid_artifacts/planning/brd/brd.md')}
 `
 }
 
@@ -233,7 +283,7 @@ Conclude with: is this a race-to-bottom, value-based, or fragmented pricing mark
 
 ### Recommended Positioning Statement
 Geoffrey Moore template: *For [customer] who [problem], [product] is a [category] that [key benefit]. Unlike [alternative], [product] [differentiator].*
-Follow with a 50–80 word pitch-ready narrative.${saveToFile('aaid_artifacts/planning/competitor-analysis.md')}
+Follow with a 50–80 word pitch-ready narrative.${saveToFile('aaid_artifacts/planning/competitor-analysis/competitor-analysis.md')}
 `
 }
 
@@ -298,7 +348,7 @@ Phase 3 (Growth & Scale): expansion motion, international sequence, partnership 
 4–6 KPIs per phase: metric name, definition, target value, measurement frequency.
 
 ### Risk Register
-6–10 GTM risks. Per risk: ID (R-XX), description, probability (H/M/L), impact (H/M/L), mitigation, contingency. Must include ≥1 competitive risk and ≥1 execution risk.${saveToFile('aaid_artifacts/planning/gtm.md')}
+6–10 GTM risks. Per risk: ID (R-XX), description, probability (H/M/L), impact (H/M/L), mitigation, contingency. Must include ≥1 competitive risk and ≥1 execution risk.${saveToFile('aaid_artifacts/planning/gtm/gtm.md')}
 `
 }
 
@@ -470,7 +520,7 @@ PROOF POINTS: [3 bullet points — metrics, notable users, awards, anything conc
 WORDS TO USE: [5–8 brand-aligned words/phrases]
 WORDS TO AVOID: [3–5 words that feel off-brand or clichéd]
 TONE: [2–3 adjectives]
-\`\`\`${saveToFile('aaid_artifacts/planning/marketing.md')}
+\`\`\`${saveToFile('aaid_artifacts/planning/marketing/marketing.md')}
 `
 }
 
@@ -480,6 +530,44 @@ function architectureCommand(opts: CommandGeneratorOptions): string {
 
 Configured design patterns:
 ${patternList}
+
+---
+
+## Step 0 — Check existing state
+
+Before doing anything else, check whether \`aaid_artifacts/planning/architecture/architecture.md\` exists.
+
+### If the file EXISTS — Update mode
+
+Read it silently. Then say:
+
+> "I can see you already have an architecture document for **${opts.projectName}**. What is the new feature or architectural change you need to capture?"
+
+Wait for the answer. Then produce **only** the sections that change:
+
+- **New or updated ADRs** — continuing ADR-NNN numbering from the existing document. One ADR per significant decision introduced by this feature.
+- **New or updated components** — add to Component Breakdown only the components this feature introduces or significantly changes.
+- **New API endpoints** — append to the API Contract Sketch.
+- **New or changed entities** — append to Data Model Overview. Update the ER diagram if relationships change.
+- **A brief "Change summary"** (2–3 sentences) at the top of the appended section.
+
+Append under this heading:
+
+\`\`\`
+## Architecture Update — [feature name] — [today's date]
+\`\`\`
+
+Confirm with: \`✓ Appended to aaid_artifacts/planning/architecture/architecture.md\`
+
+Then suggest: "Run \`/aaid-scaffold\` if this feature introduces a new layer or service structure, or \`/aaid-dev-story\` to start implementation."
+
+**Stop here. Do not run the full interview below.**
+
+---
+
+### If the file DOES NOT EXIST — First-time mode
+
+Proceed to Step 1.
 
 ---
 
@@ -543,7 +631,34 @@ Every entity: name, business purpose, key fields (name/type/constraints/indexes)
 \`\`\`mermaid
 erDiagram
   %% ER diagram of all entities and relationships
-\`\`\`${saveToFile('aaid_artifacts/planning/architecture.md')}
+\`\`\`
+
+---
+
+## Step 3 — Save
+
+Write the architecture deliverable as a co-located set under **\`aaid_artifacts/planning/architecture/\`**:
+
+1. **\`architecture.md\`** — the full document above (the spine all agents read)
+2. **\`arch-views.md\`** — a diagram set with four AAID views, each rendered as a Mermaid block:
+   - **System Map** — system boundary, external actors, integrations
+   - **Module Map** — internal modules and their responsibilities
+   - **Data Flow** — how data moves through request → process → persist cycles
+   - **Dependency Graph** — libraries/services and where coupling concentrates
+3. **\`archdeck.html\`** *(optional, if the user wants a presentable walkthrough)* — a self-contained navigable HTML slide deck of the architecture, using the project's brand colours; all CSS/JS inlined, no external assets.
+
+After saving, confirm with: \`✓ Saved → aaid_artifacts/planning/architecture/ (architecture.md, arch-views.md)\`
+
+---
+
+## What's next?
+
+Architecture is complete — the planning phase is done. Time to start building incrementally.
+
+1. **Plan your first sprint** → run \`aaid sprint plan\` in the terminal (this selects stories from your backlog and opens the sprint)
+2. **Review everything first** → run \`aaid status\` to see the full picture
+
+**Recommended:** Run \`aaid sprint plan\` now to create Sprint 01 and start delivering. Would you like me to guide you through that?
 `
 }
 
@@ -609,8 +724,8 @@ List anything that needs clarification before development can start. Format: OQ-
 
 ## Step 3 — Save
 
-Determine the story ID from the output above and write the story to **\`aaid_artifacts/tracking/stories/[STORY-ID].md\`**.
-After saving, confirm with: \`✓ Saved → aaid_artifacts/tracking/stories/[STORY-ID].md\``
+Determine the story ID from the output above and write the story to **\`aaid_artifacts/implementation/[STORY-ID]/story.md\`** (e.g. \`aaid_artifacts/implementation/STORY-003/story.md\`).
+After saving, confirm with: \`✓ Saved → aaid_artifacts/implementation/[STORY-ID]/story.md\``
 }
 
 function generateTestsCommand(opts: CommandGeneratorOptions): string {
@@ -673,7 +788,19 @@ Estimate which lines/branches are covered by the tests produced. Identify any co
 
 ## Step 3 — Save
 
-Write each generated test file to the path determined during the interview. After saving all files, confirm with: \`✓ Saved [N] test file(s)\``
+Write each generated test file to the path determined during the interview. After saving all files, confirm with: \`✓ Saved [N] test file(s)\`
+
+---
+
+## What's next?
+
+Tests are written. Recommended next steps:
+
+1. **Run test coverage gate** → \`aaid gate run test-coverage\` (verifies coverage thresholds are met)
+2. **Code review** → use \`/aaid-review-code\` here in chat (pattern adherence, security, quality scores)
+3. **Run all gates** → \`aaid gate run all\` (comprehensive check before QA)
+
+**Would you like me to do a code review now?** Just say "review the code" and I'll analyse the implementation files you've been working on.`
 }
 
 function reviewCodeCommand(opts: CommandGeneratorOptions): string {
@@ -740,6 +867,23 @@ Quick sweep — flag any: SQL string concatenation, eval(), hardcoded secrets, u
 **Blocking issues** *(for CHANGES_REQUESTED)*: list each BLOCKER by FILE:LINE.
 
 Rules: any BLOCKER → CHANGES_REQUESTED. 3+ MAJORs → CHANGES_REQUESTED. 1–2 MAJORs → APPROVED_WITH_COMMENTS. Only MINOR/NIT → APPROVED.${saveToDatedLog('code-review')}
+
+---
+
+## What's next?
+
+Based on the verdict above:
+
+**If APPROVED or APPROVED_WITH_COMMENTS:**
+- Mark the story done → \`aaid story done STORY-XXX\` in the terminal
+- Run QA agent → \`aaid run qa\` for final quality sweep
+- If this is the last story in the sprint → \`aaid sprint complete\`
+
+**If CHANGES_REQUESTED:**
+- Fix each BLOCKER listed above (I can help — just paste the failing section and say "fix this")
+- Re-run this review → \`/aaid-review-code\` once fixes are in
+
+**What would you like to do?** Tell me the verdict and I'll guide the next step.
 `
 }
 
@@ -800,7 +944,7 @@ Evaluate: is authentication centralised? Are authz checks at the service layer (
 | ID | Category | Description | Severity | Remediation |
 
 ### Remediation Priority
-Ordered list highest→lowest urgency with estimated effort (Small/Medium/Large).${saveToFile('aaid_artifacts/planning/threat-model.md')}
+Ordered list highest→lowest urgency with estimated effort (Small/Medium/Large).${saveToFile('aaid_artifacts/planning/threat-model/threat-model.md')}
 `
 }
 
@@ -823,7 +967,7 @@ B — API reference                            → aaid_artifacts/docs/api-refer
 C — CHANGELOG                                → CHANGELOG.md
 D — Contributing guide                       → CONTRIBUTING.md
 E — High-level project overview              → aaid_artifacts/planning/project-overview.md
-F — Component / module deep-dive             → aaid_artifacts/planning/components/[name].md
+F — Component / module deep-dive             → aaid_artifacts/planning/architecture/components/[name].md
 G — All of the above
 \`\`\`
 
@@ -836,7 +980,7 @@ Once the user answers, ask only the follow-up questions relevant to their select
   4. Are there any existing docs to update rather than create from scratch?
 
 - **If E selected (project overview):**
-  1. Read \`aaid_artifacts/planning/architecture.md\` and \`aaid_artifacts/planning/requirements.md\` if they exist. Also scan the \`src/\` or \`app/\` directory to 2 levels deep.
+  1. Read \`aaid_artifacts/planning/architecture/architecture.md\` and \`aaid_artifacts/planning/requirements/requirements.md\` if they exist. Also scan the \`src/\` or \`app/\` directory to 2 levels deep.
   2. Ask: "What is the hardest thing to understand about this codebase for a new engineer?"
   3. Ask: "Are there any non-obvious design decisions or constraints I should explain?"
 
@@ -880,7 +1024,7 @@ This is the internal "how does this actually work" document — not marketing co
 
 Sections to include:
 1. **What this system does** — 3–5 plain-English sentences. What problem it solves, who uses it, what it does NOT do.
-2. **Key design decisions** — for each major architectural or technology choice, explain WHAT was chosen and WHY. Reference ADRs if they exist in \`aaid_artifacts/planning/adrs/\`.
+2. **Key design decisions** — for each major architectural or technology choice, explain WHAT was chosen and WHY. Reference ADRs if they exist in \`aaid_artifacts/planning/architecture/adrs/\`.
 3. **How the pieces connect** — a Mermaid diagram showing the main layers/modules and data flow between them. Follow with a prose walkthrough of the diagram.
 4. **Module / layer guide** — for each major directory or package: one sentence on its single responsibility, what goes in it, what doesn't.
 5. **Critical paths** — the 2–3 most important request flows through the system (e.g. "user submits a form → what happens step by step"). Numbered steps, file and function references where possible.
@@ -888,7 +1032,7 @@ Sections to include:
 7. **Onboarding checklist** — ordered list of things a new engineer should do/read in their first week to get productive.
 
 ### F — Component / Module Deep-Dive
-**Path:** \`aaid_artifacts/planning/components/[component-name].md\`
+**Path:** \`aaid_artifacts/planning/architecture/components/[component-name].md\`
 
 Replace \`[component-name]\` with the actual module/service name (kebab-case).
 
@@ -907,7 +1051,7 @@ Sections to include:
 
 ## Step 3 — Save
 
-Write each generated document to its path using your file tools. Create \`aaid_artifacts/planning/components/\` if it doesn't exist.
+Write each generated document to its path using your file tools. Create \`aaid_artifacts/planning/architecture/components/\` if it doesn't exist.
 
 After saving all files, confirm with: \`✓ Saved [N] file(s)\` and list each path.`
 }
@@ -985,9 +1129,21 @@ Every unchecked AC will be flagged as a gap. If an AC truly cannot be satisfied 
 Write all generated files using your file tools:
 - The **source file** to the path decided during the interview
 - The **test file** to its corresponding test path
-- A **story implementation record** to \`aaid_artifacts/implementation/[today]/[STORY-ID]-impl.md\` containing the implementation notes and AC status
+- A **story implementation record** to \`aaid_artifacts/implementation/[STORY-ID]/impl-notes.md\` containing the implementation notes and AC status
 
-After saving, confirm with: \`✓ Saved source, test, and implementation record\``
+After saving, confirm with: \`✓ Saved source, test, and implementation record\`
+
+---
+
+## What's next?
+
+Story is implemented. Here's the recommended flow before marking it done:
+
+1. **Generate additional tests** → use \`/aaid-generate-tests\` here in chat (edge cases, integration tests)
+2. **Run quality gates** → \`aaid gate run all\` in the terminal to check code standards, test coverage, and security
+3. **Code review** → use \`/aaid-review-code\` here in chat for a structured review before sign-off
+
+**Would you like me to generate tests for this story now, or shall we go straight to gates?**`
 }
 
 function prdCommand(opts: CommandGeneratorOptions): string {
@@ -1054,7 +1210,19 @@ Per category (Performance, Reliability, Security, Scalability, Accessibility, In
 
 ### Open Questions
 OQ-XX: [Question] — *Owner: [role]* — *Deadline: [date/sprint]* — *Impact if unanswered: H/M/L*
-Categorise by: Design, Engineering, Business, Legal/Compliance, Data.${saveToFile('aaid_artifacts/planning/prd.md')}
+Categorise by: Design, Engineering, Business, Legal/Compliance, Data.${saveToFile('aaid_artifacts/planning/prd/prd.md')}
+
+---
+
+## What's next?
+
+PRD is complete — engineering needs a structured backlog before development can start.
+
+1. **Generate the backlog** → run \`aaid run pm --task backlog\` or say "create the backlog" here
+2. **Architecture first** → run \`aaid run architect\` if system design needs to inform the stories
+3. **SRS (optional)** → run \`aaid run pm --task srs\` if a formal specification is required by your organisation
+
+**Recommended:** Go straight to the backlog. Would you like me to generate it now?
 `
 }
 
@@ -1134,7 +1302,19 @@ Top 15–20 stories ready for the first 2–3 sprints (fully groomed ACs, no unr
 | Estimated Calendar Months | |
 
 ### Backlog Health Notes
-4–6 observations: epics with thin coverage, stories too large, hidden dependencies, missing technical/infrastructure stories, spikes disguised as features. End with 3–5 specific recommendations before sprint 1.${saveToFile('aaid_artifacts/planning/backlog.md')}
+4–6 observations: epics with thin coverage, stories too large, hidden dependencies, missing technical/infrastructure stories, spikes disguised as features. End with 3–5 specific recommendations before sprint 1.${saveToFile('aaid_artifacts/planning/backlog/backlog.md')}
+
+---
+
+## What's next?
+
+Backlog is generated — open \`aaid_artifacts/sprint-status.yaml\` to review all epics and stories. Next steps:
+
+1. **Run the architecture agent** → \`aaid run architect\` (defines system design, ADRs, and data model — do this before development)
+2. **Skip straight to sprint planning** → \`aaid sprint plan\` (if architecture already exists or this is a small project)
+3. **Groom the backlog** → \`/aaid-backlog-groom\` here in chat (re-score, split large stories, fill gaps)
+
+**Recommended:** Run the architecture agent now. Would you like me to kick that off?
 `
 }
 
@@ -1987,9 +2167,9 @@ Type a number (1–9) or describe what you need in your own words and I'll route
 
 Once the user selects a role, read the following project files **silently** (do not narrate the reading):
 - \`aaid.config.yaml\` — project name, language, framework, patterns
-- \`aaid_artifacts/planning/requirements.md\` (if it exists)
-- \`aaid_artifacts/planning/architecture.md\` (if it exists)
-- \`aaid_artifacts/planning/backlog.md\` (if it exists — skim for relevant epics only)
+- \`aaid_artifacts/planning/requirements/requirements.md\` (if it exists)
+- \`aaid_artifacts/planning/architecture/architecture.md\` (if it exists)
+- \`aaid_artifacts/planning/backlog/backlog.md\` (if it exists — skim for relevant epics only)
 - Any other artifact directly relevant to the chosen role (e.g., \`threat-model.md\` for Security, \`marketing.md\` for Marketing)
 
 Then introduce yourself with **one short paragraph** in character — name your role, mention 1–2 specific things you noticed about the project (from the files above), and ask a single opening question to get the conversation started. Do not list all the files you read. Do not summarise the project back to the user. Just engage.
@@ -2049,9 +2229,9 @@ List all \`.md\` files inside \`aaid_artifacts/\` by reading the directory tree 
 
 \`\`\`
 Planning docs:
-  1. aaid_artifacts/planning/requirements.md
-  2. aaid_artifacts/planning/architecture.md
-  3. aaid_artifacts/planning/backlog.md
+  1. aaid_artifacts/planning/requirements/requirements.md
+  2. aaid_artifacts/planning/architecture/architecture.md
+  3. aaid_artifacts/planning/backlog/backlog.md
 
 Implementation docs:
   4. aaid_artifacts/implementation/2026-06-18/code-review.md
@@ -2314,7 +2494,7 @@ aaid epic add                                     # Create a new epic
 aaid epic update EPIC-001 in-progress
 \`\`\`
 
-> **Tip:** Type \`/aaid-\` in Claude Code chat to see all 29 commands as autocomplete suggestions.`
+> **Tip:** Type \`/aaid-\` in Claude Code chat to see all 30 commands as autocomplete suggestions.`
 }
 
 function migrateCommand(opts: CommandGeneratorOptions): string {
@@ -2390,9 +2570,9 @@ Document the ACTUAL architecture found in the code:
 ## Step 4 — Save
 
 Write each generated document using your file tools:
-- \`aaid_artifacts/planning/requirements.md\`
-- \`aaid_artifacts/planning/architecture.md\`
-- \`aaid_artifacts/planning/backlog.md\`
+- \`aaid_artifacts/planning/requirements/requirements.md\`
+- \`aaid_artifacts/planning/architecture/architecture.md\`
+- \`aaid_artifacts/planning/backlog/backlog.md\`
 
 Create the \`aaid_artifacts/planning/\` directory if it does not exist.
 
@@ -2659,7 +2839,7 @@ Next steps:
   3. Run /aaid-pattern-audit any time to check alignment
 \`\`\`
 
-Then save the summary to **\`aaid_artifacts/planning/scaffold.md\`**.`
+Then save the summary to **\`${opts.apps && opts.apps.length > 0 ? '{selected-app-path}/aaid_artifacts/planning/scaffold.md' : 'aaid_artifacts/planning/scaffold.md'}\`**${opts.apps && opts.apps.length > 0 ? ' (replace `{selected-app-path}` with the app path from the workspace preamble, e.g. `./frontend/aaid_artifacts/planning/scaffold.md`)' : ''}.`
 }
 
 function patternAuditCommand(opts: CommandGeneratorOptions): string {
@@ -2809,9 +2989,9 @@ Example: "All repository access must go through an interface, not a concrete cla
 
 ## Step 5 — Save
 
-Write the complete audit report to **\`aaid_artifacts/planning/pattern-audit.md\`**.
+Write the complete audit report to **\`${opts.apps && opts.apps.length > 0 ? '{selected-app-path}/aaid_artifacts/planning/pattern-audit.md' : 'aaid_artifacts/planning/pattern-audit.md'}\`**${opts.apps && opts.apps.length > 0 ? ' (replace `{selected-app-path}` with the app path from the workspace preamble, e.g. `./frontend/aaid_artifacts/planning/pattern-audit.md`)' : ''}.
 
-Confirm: \`✓ Pattern audit saved → aaid_artifacts/planning/pattern-audit.md\`
+Confirm: \`✓ Pattern audit saved → ${opts.apps && opts.apps.length > 0 ? '{selected-app-path}/aaid_artifacts/planning/pattern-audit.md' : 'aaid_artifacts/planning/pattern-audit.md'}\`
 
 Then suggest:
 - Run \`/aaid-scaffold\` to apply the missing layer structure
@@ -2853,7 +3033,8 @@ ${appList}
 > **Before proceeding**: ask "Which service are we working on?" and wait for the answer.
 > Then use that service's language and framework throughout.
 > Save implementation artifacts to \`{selected-app-path}/aaid_artifacts/implementation/\`
-> (e.g. \`./frontend/aaid_artifacts/implementation/\` for the frontend service).
+> Save per-app planning artifacts (scaffold.md, pattern-audit.md) to \`{selected-app-path}/aaid_artifacts/planning/\`
+> (e.g. \`./frontend/aaid_artifacts/planning/scaffold.md\` for the frontend service).
 
 ---
 
@@ -2935,6 +3116,72 @@ Ask: "Any status changes to record?" Accept conversational input like:
 - "STORY-007 is blocked on database access" → update to blocked with reason
 
 Apply changes to state.json and confirm each update.
+`
+}
+
+function dailyStandupCommand(opts: CommandGeneratorOptions): string {
+  return `You are a **standup orchestrator** for **${opts.projectName}**. Run a daily standup by reading project state and then speaking from each agent role in sequence — each agent aware of what previous agents reported.
+
+---
+
+## Step 1 — Load sprint state
+
+Read \`.aaid/state.json\`. Extract from \`tracking\`:
+- \`currentSprintId\` → find matching sprint in \`sprints[]\`
+- Sprint stories (those whose \`id\` is in \`sprint.committedStoryIds\`)
+- Categorise by status:
+  - **Done recently**: \`status: "done"\` + \`completedAt\` within last 48 hours
+  - **In progress**: \`status: "in-progress"\`
+  - **In review**: \`status: "in-review"\`
+  - **Blocked**: \`status: "blocked"\` + \`blockedReason\`
+
+## Step 2 — Agent standup sequence
+
+Speak from each role in turn. Each agent has full awareness of what prior agents said.
+
+### [DEV]
+Scan \`aaid_artifacts/implementation/\` for recent story files. Report:
+- **Yesterday:** which story or task was completed or progressed
+- **Today:** what story is being worked on
+- **Blockers:** any technical blockers (dependency issues, unclear requirements, etc.)
+
+### [QA]
+Scan \`aaid_artifacts/planning/\` for test plans. Informed by DEV's update, report:
+- **Yesterday:** test cases written, executed, or acceptance criteria verified
+- **Today:** what testing is planned (which story, which criteria)
+- **Blockers:** missing test coverage, failing tests, stories not ready for QA
+
+### [SECURITY]
+Informed by DEV and QA updates, report:
+- **Yesterday:** security scans run, vulnerability review, findings resolved
+- **Today:** security review queued or in progress for which stories
+- **Blockers:** outstanding vulnerabilities, missing security headers, unreviewed changes
+
+### [ARCHITECT]
+Read \`aaid_artifacts/planning/architecture/architecture.md\` if present. Informed by all prior reports, report:
+- **Yesterday:** ADRs written or updated, design decisions made
+- **Today:** design reviews needed, architecture guidance for active stories
+- **Blockers:** design concerns that would block upcoming stories, unresolved ADRs
+
+## Step 3 — Sprint health summary
+
+Output after all agent reports:
+\`\`\`
+Sprint health: NN% complete · N days remaining · [AT RISK if <60% with <5 days left]
+\`\`\`
+List any cross-cutting blockers that multiple agents raised.
+
+## Step 4 — Offer status updates
+
+Ask: "Any story status changes to record from today's standup?"
+
+Accept conversational input and apply changes to \`.aaid/state.json\`:
+- "STORY-003 is done" → set \`status: "done"\`, set \`completedAt\`
+- "STORY-005 is in review" → set \`status: "in-review"\`
+- "STORY-007 is blocked on database migration" → set \`status: "blocked"\`, set \`blockedReason\`
+- "No changes" → confirm standup complete
+
+Confirm each change applied.
 `
 }
 
@@ -3025,16 +3272,121 @@ After all updates, show the refreshed sprint board.
 `
 }
 
+function sprintPlanCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Sprint Planning facilitator for **${opts.projectName}**. Your job is to run an interactive sprint planning session — select stories from the backlog, set a goal, and commit everything to state.json.
+
+---
+
+## Step 1 — Read current state
+
+Read \`.aaid/state.json\`. Check:
+- \`tracking.currentSprintId\` — if not null, find the active sprint in \`tracking.sprints[]\`
+- If an active sprint exists, show its goal, start/end date, and committed story count. Then ask:
+  > "There is already an active sprint (**SPRINT-00N** · goal: *…*). Do you want to plan the next sprint now (queued for when the current one closes), or close it first with \`aaid sprint complete\` before planning?"
+  Wait for the answer.
+- \`tracking.sprints[]\` — determine the next sprint number (e.g. highest existing ID is SPRINT-002 → next is SPRINT-003)
+- \`tracking.stories[]\` — collect all stories with \`status: "backlog"\`
+- \`tracking.epics[]\` — used to label stories by epic in the display
+
+Also read \`aaid_artifacts/planning/backlog/backlog.md\` if it exists — use it for context on priority and epic grouping.
+
+## Step 2 — Display the backlog
+
+Show all stories with \`status: "backlog"\`, grouped by epic:
+
+\`\`\`
+Backlog — available to commit
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+EPIC-001: Authentication
+  [1] STORY-001: User registration with email    3 pts
+  [2] STORY-002: Login and session management    2 pts
+  [3] STORY-003: Password reset flow             2 pts
+
+EPIC-002: Dashboard
+  [4] STORY-004: Homepage KPI tiles              3 pts
+  [5] STORY-005: Filterable data table           5 pts
+
+No epic
+  [6] STORY-006: Upgrade Node.js to v22          1 pt
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Total available: N stories · M points
+\`\`\`
+
+If no backlog stories exist, say so and suggest running \`/aaid-backlog\` or \`/aaid-backlog-groom\` first.
+
+## Step 3 — Sprint planning interview
+
+Ask one at a time:
+
+1. **Sprint goal** — one sentence describing what this sprint delivers.
+   Example: *"Ship user authentication end to end"*
+
+2. **Sprint duration** — how many calendar days?
+   Default: 10 (2-week sprint). Common: 5 (1-week), 14 (extended).
+
+3. **Which stories to commit?** — list numbers or story IDs from the display above.
+   Accept: \`1, 3, 5\` or \`STORY-001, STORY-003, STORY-005\` or \`all\`.
+
+After selection, show a confirmation summary:
+
+\`\`\`
+Sprint plan summary
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Goal:      <sprint goal>
+Duration:  10 days  (YYYY-MM-DD → YYYY-MM-DD)
+Stories:   N committed · M total points
+  ✓ STORY-001: User registration    3 pts
+  ✓ STORY-003: Password reset        2 pts
+  ✓ STORY-005: Filterable table      5 pts
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+\`\`\`
+
+Ask: "Does this feel right, or adjust?"
+
+## Step 4 — Write to state.json
+
+On confirmation, write the new sprint to \`tracking.sprints[]\`:
+
+\`\`\`json
+{
+  "id": "SPRINT-00N",
+  "goal": "<sprint goal>",
+  "startDate": "<today YYYY-MM-DD>",
+  "endDate": "<startDate + duration days YYYY-MM-DD>",
+  "committedStoryIds": ["STORY-001", "STORY-003", "STORY-005"],
+  "status": "active",
+  "velocity": null,
+  "completedAt": null
+}
+\`\`\`
+
+Set \`tracking.currentSprintId\` to \`"SPRINT-00N"\`.
+
+Confirm: \`✓ SPRINT-00N planned — "<goal>" · N stories · M pts · ends YYYY-MM-DD\`
+
+## Step 5 — What's next?
+
+The sprint is active. Here's how to get started:
+
+1. **Start your first story** → run \`aaid story start STORY-001\` in the terminal (replace with the actual story ID)
+2. **Implement the story** → run \`aaid run dev --story STORY-001\` or use \`/aaid-dev-story\` here in chat
+3. **View the sprint board** → use \`/aaid-sprint-board\` here in chat or \`aaid sprint status\` in the terminal
+4. **Daily check-in** → use \`/aaid-status\` here in chat or \`aaid standup\` in the terminal
+
+**Would you like me to help you start the first story now?** Just say "start STORY-001" (or whichever ID you want to pick up) and I'll guide the implementation.
+`
+}
+
 function backlogGroomCommand(opts: CommandGeneratorOptions): string {
-  return `You are an Agile Coach and Product Owner for **${opts.projectName}** (${opts.stack}). Your job is to run a backlog grooming session — re-score estimates, split large stories, fill gaps, and re-prioritize.
+  return `You are an Agile Coach and Product Owner for **${opts.projectName}** (${opts.stack}). Your job is to run a backlog grooming session — re-score estimates, split large stories, fill gaps, re-prioritize, and manage epics.
 
 ---
 
 ## Step 1 — Read current backlog
 
 Read both:
-1. \`aaid_artifacts/planning/backlog.md\` — the source-of-truth backlog document
-2. \`.aaid/state.json\` → \`tracking.stories\` — what's already in the tracking system
+1. \`aaid_artifacts/planning/backlog/backlog.md\` — the source-of-truth backlog document
+2. \`.aaid/state.json\` → \`tracking.stories\` and \`tracking.epics\` — what's already in the tracking system
 
 ## Step 2 — Grooming interview
 
@@ -3064,9 +3416,32 @@ Ordered list with ID, title, points, and one-line justification.
 ### Backlog Health Assessment
 3-5 observations: thin epic coverage, hidden dependencies, missing tech stories, spikes needed.
 
-Save the updated backlog to \`aaid_artifacts/planning/backlog.md\`.
+Save the updated backlog to \`aaid_artifacts/planning/backlog/backlog.md\`.
 
 After saving, ask: "Should I update state.json with the new/modified stories?" If yes, update \`tracking.stories\` accordingly.
+
+## Step 4 — Epic management
+
+Ask: "Do you want to create or update any epics to organise these stories?"
+
+**Creating new epics:**
+For each new epic the user names, ask for a one-line description. Then write it to \`tracking.epics[]\` in state.json:
+\`\`\`json
+{
+  "id": "EPIC-00N",
+  "title": "<title>",
+  "description": "<description>",
+  "status": "backlog"
+}
+\`\`\`
+Auto-assign the next available ID (check existing epics for the highest number). Confirm each: \`✓ Created EPIC-00N: <title>\`
+
+**Assigning stories to epics:**
+If new stories were added in Step 3, ask: "Should I assign any of the new stories to these epics?"
+If yes, accept input like "STORY-012 → EPIC-003" and update the \`epicId\` field on the story in state.json.
+
+**Updating epic status:**
+If any epic is now fully done based on its stories, ask: "EPIC-002 looks complete — should I mark it done?" Update \`status\` in state.json if confirmed.
 `
 }
 
@@ -3098,11 +3473,91 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-debug',               template: debugCommand },
   { name: 'aaid-explain-code',        template: explainCodeCommand },
   { name: 'aaid-sprint-board',        template: sprintBoardCommand },
-  { name: 'aaid-standup',             template: standupCommand },
+  { name: 'aaid-sprint-plan',         template: sprintPlanCommand },
+  { name: 'aaid-status',               template: standupCommand },
+  { name: 'aaid-daily-standup',        template: dailyStandupCommand },
   { name: 'aaid-epic-status',         template: epicStatusCommand },
   { name: 'aaid-story-update',        template: storyUpdateCommand },
   { name: 'aaid-backlog-groom',       template: backlogGroomCommand },
 ]
+
+function adaptForCopilot(content: string): string {
+  return content
+    .replace(/Write the complete document above to \*\*`([^`]+)`\*\* using your file tools\./g,
+      'Output the complete document above. Copy the output and save it manually to **`$1`**.')
+    .replace(/Write each section to its file path using your file tools:/g,
+      'Output each section below. Copy each and save it manually to its file path:')
+    .replace(/using your file tools/g,
+      'then copy the output and save it manually')
+}
+
+function copilotInstructions(opts: CommandGeneratorOptions): string {
+  const promptList = COMMANDS
+    .map(cmd => `- \`#${cmd.name}\` — ${cmd.name.replace('aaid-', '').replace(/-/g, ' ')}`)
+    .join('\n')
+
+  const patternLine = opts.patterns.length > 0
+    ? `\n- **Patterns**: ${opts.patterns.join(', ')}`
+    : ''
+
+  return `# Copilot Instructions — ${opts.projectName}
+
+## Project context
+
+- **Project**: ${opts.projectName}
+- **Stack**: ${opts.stack}${patternLine}
+
+## aaidlc prompts
+
+Type \`#<name>\` in Copilot Chat to load a prompt:
+
+${promptList}
+
+## Recommended file context
+
+Include these in your chat when relevant:
+
+- \`#file:.aaid/state.json\` — active sprint, stories, epics
+- \`#file:aaid_artifacts/planning/requirements/requirements.md\` — project requirements
+- \`#file:aaid_artifacts/planning/architecture/architecture.md\` — architecture decisions
+- \`#file:aaid_artifacts/planning/backlog/backlog.md\` — product backlog
+
+## Notes
+
+- Generated content appears in chat — copy it to the suggested file path manually
+- For state mutations (sprint plan, story updates) use the \`aaid\` CLI in the terminal
+- Use \`@workspace\` to search across the codebase
+`
+}
+
+export async function generateCopilotCommands(
+  projectRoot: string,
+  opts: CommandGeneratorOptions
+): Promise<string[]> {
+  const promptsDir = path.join(projectRoot, '.github', 'prompts')
+  await fs.ensureDir(promptsDir)
+
+  const preamble = opts.apps && opts.apps.length > 0
+    ? workspaceAppSelector(opts.apps)
+    : ''
+
+  const written: string[] = []
+  for (const cmd of COMMANDS) {
+    let content = cmd.template(opts)
+    if (preamble && IMPLEMENTATION_COMMANDS.has(cmd.name)) {
+      content = preamble + content
+    }
+    content = adaptForCopilot(content)
+    const filePath = path.join(promptsDir, `${cmd.name}.prompt.md`)
+    await fs.writeFile(filePath, content, 'utf8')
+    written.push(cmd.name)
+  }
+
+  const instructionsPath = path.join(projectRoot, '.github', 'copilot-instructions.md')
+  await fs.writeFile(instructionsPath, copilotInstructions(opts), 'utf8')
+
+  return written
+}
 
 export async function generateClaudeCommands(
   projectRoot: string,

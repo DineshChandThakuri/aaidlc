@@ -27,11 +27,12 @@ const BANNED_SECURITY_PATTERNS: Array<{ name: string; pattern: RegExp; severity:
 ]
 
 // Tier 2 — external audit tools per language
-const AUDIT_COMMANDS: Partial<Record<LanguageType, { cmd: string; args: string[] }>> = {
-  typescript: { cmd: 'npm',       args: ['audit', '--json']           },
-  python:     { cmd: 'pip-audit', args: ['--format', 'json']         },
-  php:        { cmd: 'composer',  args: ['audit', '--format', 'json'] },
-  rust:       { cmd: 'cargo',     args: ['audit', '--json']           },
+const AUDIT_COMMANDS: Partial<Record<LanguageType, { cmd: string; args: string[]; vulnExitCode?: number }>> = {
+  typescript: { cmd: 'npm',       args: ['audit', '--json']                                },
+  python:     { cmd: 'pip-audit', args: ['--format', 'json']                              },
+  php:        { cmd: 'composer',  args: ['audit', '--format', 'json']                     },
+  rust:       { cmd: 'cargo',     args: ['audit', '--json']                               },
+  csharp:     { cmd: 'dotnet',    args: ['list', 'package', '--vulnerable'], vulnExitCode: 2 },
 }
 
 const INSTALL_INSTRUCTIONS: Partial<Record<LanguageType, string>> = {
@@ -41,6 +42,7 @@ const INSTALL_INSTRUCTIONS: Partial<Record<LanguageType, string>> = {
   java:       'Add OWASP Dependency Check plugin to pom.xml or build.gradle',
   rust:       'cargo install cargo-audit',
   go:         'govulncheck: go install golang.org/x/vuln/cmd/govulncheck@latest',
+  csharp:     'dotnet list package --vulnerable is built into .NET 5+ SDK — ensure the dotnet CLI is in PATH',
 }
 
 export class SecurityScanGate extends BaseGate {
@@ -203,11 +205,12 @@ export class SecurityScanGate extends BaseGate {
       execSync(`${auditCmd.cmd} ${auditCmd.args.join(' ')}`, { cwd: process.cwd(), stdio: 'pipe' })
       return { check: 'dependency-audit', passed: true, severity: 'low', detail: 'No dependency vulnerabilities found' }
     } catch (err: unknown) {
-      const exitCode = (err as { status?: number }).status ?? -1
-      const stdout   = (err as { stdout?: Buffer }).stdout?.toString() ?? ''
+      const exitCode      = (err as { status?: number }).status ?? -1
+      const stdout        = (err as { stdout?: Buffer }).stdout?.toString() ?? ''
+      const vulnExitCode  = auditCmd.vulnExitCode ?? 1
 
-      if (exitCode === 1) {
-        // Exit code 1 = vulnerabilities found (not a tool failure)
+      if (exitCode === vulnExitCode) {
+        // This exit code means vulnerabilities were found (not a tool failure)
         const vulnCount = this.parseVulnCount(stdout, config.project.language)
         return {
           check:      'dependency-audit',
@@ -221,7 +224,7 @@ export class SecurityScanGate extends BaseGate {
         }
       }
 
-      // Exit code 2+ = tool not installed or failed
+      // Any other non-zero exit = tool not installed or failed
       return {
         check:      'dependency-audit',
         passed:     false,
@@ -299,6 +302,11 @@ export class SecurityScanGate extends BaseGate {
       if (language === 'typescript') {
         const json = JSON.parse(output) as { metadata?: { vulnerabilities?: { total?: number } } }
         return json?.metadata?.vulnerabilities?.total ?? null
+      }
+      if (language === 'csharp') {
+        // dotnet list package --vulnerable: vulnerable packages are listed with a leading ">"
+        const vulnLines = output.split('\n').filter(l => /^\s*>/.test(l))
+        return vulnLines.length > 0 ? vulnLines.length : null
       }
       return null
     } catch { return null }
@@ -396,6 +404,19 @@ export class SecurityScanGate extends BaseGate {
         tool: 'Go secure middleware',
         installHint: 'Use github.com/unrolled/secure or chi middleware',
       },
+      csharp: {
+        patterns: [
+          /UseHsts\s*\(/,
+          /UseHttpsRedirection\s*\(/,
+          /AddHsts\s*\(/,
+          /UseSecurityHeaders\s*\(/,
+          /NWebsec/,
+          /Strict-Transport-Security/i,
+          /X-Frame-Options/i,
+        ],
+        tool: 'ASP.NET Core HSTS + security headers middleware',
+        installHint: 'Add app.UseHsts() + app.UseHttpsRedirection() in Program.cs; consider dotnet add package NWebsec.AspNetCore.Middleware for full header control',
+      },
     }
 
     const indicator = indicators[config.project.language]
@@ -404,7 +425,8 @@ export class SecurityScanGate extends BaseGate {
     }
 
     const rootEntryFiles = ['app.ts', 'app.js', 'server.ts', 'server.js', 'index.ts', 'index.js',
-      'main.ts', 'main.py', 'app.py', 'manage.py', 'bootstrap/app.php']
+      'main.ts', 'main.py', 'app.py', 'manage.py', 'bootstrap/app.php',
+      'Program.cs', 'Startup.cs']
     const srcDir = path.join(process.cwd(), 'src')
 
     // Check root-level entry files first (fastest path)

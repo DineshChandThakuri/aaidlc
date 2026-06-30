@@ -36,8 +36,11 @@ async function checkPlanningArtifacts(projectRoot: string): Promise<ArtifactChec
 
   const results: ArtifactCheck[] = []
   for (const a of artifacts) {
-    const filePath = path.join(planningDir, a.filename)
-    const exists = await fs.pathExists(filePath)
+    // New layout: planning/<base>/<base>.md  (fall back to legacy flat path)
+    const base       = a.filename.replace(/\.md$/, '')
+    const folderPath = path.join(planningDir, base, a.filename)
+    const legacyPath = path.join(planningDir, a.filename)
+    const exists = (await fs.pathExists(folderPath)) || (await fs.pathExists(legacyPath))
     results.push({ key: a.key, label: a.label, exists })
   }
   return results

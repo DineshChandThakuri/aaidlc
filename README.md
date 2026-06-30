@@ -4,145 +4,91 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org)
 
+Learn more on the official website: https://aaidlc.com/
+
+---
+
 **aaidlc** is a developer CLI that brings structured, multi-agent AI assistance to every phase of the software development life cycle — from requirements through deployment — with enforced quality gates that block bad code before it ships.
 
-Unlike general-purpose AI chat, aaidlc uses **specialized agents** for each SDLC phase, **carries full project context** forward across every phase, and **enforces non-negotiable quality standards** automatically. It works with Claude, OpenAI, Google Gemini, or any local model via Ollama.
+- **Specialized agents** for each SDLC phase (PM, Architect, Dev, QA, Security, DevOps, Docs)
+- **Full context carryover** — every agent sees all prior phase outputs automatically
+- **Enforced quality gates** — runs real tools (ESLint, coverage, secret scanners) and blocks on failure
+- **Multi-LLM** — Claude, OpenAI, Gemini, or any local model via Ollama
+- **30 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
 
 ---
 
 ## Table of Contents
 
-- [How it works](#how-it-works)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
 - [Quick Start](#quick-start)
-- [Two Modes](#two-modes)
+- [Installation](#installation)
+- [Three Modes](#three-modes)
 - [Supported AI Providers](#supported-ai-providers)
-- [Project Structure](#project-structure)
-- [The SDLC Pipeline](#the-sdlc-pipeline)
 - [CLI Reference](#cli-reference)
-- [Chat Mode — Slash Commands](#chat-mode--slash-commands)
-- [Configuration Reference](#configuration-reference)
+- [Chat Commands — Claude Code](#chat-commands--claude-code)
+- [Chat Commands — GitHub Copilot](#chat-commands--github-copilot)
+- [Configuration](#configuration)
 - [Quality Gates](#quality-gates)
 - [Supported Stacks](#supported-stacks)
+- [Project Structure](#project-structure)
 - [Troubleshooting](#troubleshooting)
 - [Contributing](#contributing)
-- [License](#license)
-
----
-
-## How it works
-
-```
-Your project
-     │
-     ▼
-aaid init
-     │
-     ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        SDLC Pipeline                            │
-│                                                                 │
-│  PM Agent  →  Architect  →  Dev Agent  →  QA  →  Security     │
-│    │              │             │          │         │          │
-│    ▼              ▼             ▼          ▼         ▼          │
-│  requirements  architecture  source     tests    audit          │
-│  brd           adrs          test files coverage threat-model   │
-│  prd           patterns      impl notes                         │
-│  backlog                                                        │
-│                                                                 │
-│  ◄──── Every agent sees ALL prior phase outputs ────►           │
-│                                                                 │
-│  ┌──────────────────────────────────────────────────┐          │
-│  │              Quality Gates (blocking)             │          │
-│  │  design-review · code-standards · test-coverage  │          │
-│  │  security-scan                                    │          │
-│  └──────────────────────────────────────────────────┘          │
-└─────────────────────────────────────────────────────────────────┘
-     │
-     ▼
-aaid_artifacts/ committed to your repo
-```
-
-**Context carryover** is what makes aaidlc different. When the dev agent implements a story, it already knows your requirements, architecture decisions, design patterns, and every prior phase output. No copy-pasting context between chat windows.
-
-**Live session context** — every `aaid` CLI command that changes state automatically updates a block inside your `CLAUDE.md`. Claude Code loads this at session start, so after restarting VS Code you instantly have your active sprint, story statuses, epic progress, and gate bypasses — no re-analysis, no warm-up.
-
-**Quality gates** are not suggestions. They run real tools against real code — ESLint, coverage reports, `npm audit`, secret scanners — and block the pipeline on failure with specific remediation steps.
-
----
-
-## Prerequisites
-
-- **Node.js** 18.0.0 or higher ([download](https://nodejs.org))
-- **Claude Code** VS Code extension or desktop app — for chat mode (recommended)
-- **An AI provider API key** — only if you use CLI mode. Not needed for chat mode.
-
----
-
-## Installation
-
-### Recommended — use `npx` (no install needed)
-
-The simplest way. No PATH issues, always uses the latest version:
-
-```bash
-cd your-project
-npx aaidlc init
-```
-
-### Alternative — install globally
-
-```bash
-npm install -g aaidlc
-```
-
-> **Windows note:** If you get `aaid is not recognized` after global install, your npm global bin folder is not in PATH. Use `npx aaidlc` instead — it works without any PATH configuration.
 
 ---
 
 ## Quick Start
 
-### New project
-
 ```bash
-# 1. Navigate to your project
+# New project
 cd my-project
-
-# 2. Initialise — follow the wizard
 npx aaidlc init
+# Then in Claude Code chat: /aaid-requirements
 
-# 3. Open the project in VS Code with Claude Code extension
-# 4. Type in Claude Code chat:
-/aaid-requirements
-```
-
-### Existing / legacy project
-
-```bash
-# 1. Navigate to your project
+# Existing project
 cd my-existing-project
-
-# 2. Initialise
 npx aaidlc init
-
-# 3. Open in VS Code with Claude Code, then run:
-/aaid-migrate
+npx aaidlc index        # optional: build codebase map so agents understand your project structure
+# Then in Claude Code chat: /aaid-migrate
 ```
 
-`/aaid-migrate` reads your existing codebase, asks you questions about it, and generates `requirements.md`, `architecture.md`, and `backlog.md` — turning your existing code into structured business and technical documentation.
-
-The wizard during `npx aaidlc init` asks for your project name, tech stack, design patterns, and AI provider. For chat mode, skip the API key step — it is not required.
+The `aaid init` wizard asks for your project name, tech stack, design patterns, and AI provider. For chat mode, skip the API key — it is not required.
 
 ---
 
-## Two Modes
+## Installation
 
-aaidlc works in two distinct modes. You can use either or mix them on the same project.
+### Option A — `npx` (no install needed)
+
+```bash
+npx aaidlc init
+npx aaidlc <command>
+```
+
+Always runs the latest version. No PATH configuration required.
+
+### Option B — global install
+
+```bash
+npm install -g aaidlc
+aaid init
+```
+
+> **Windows — `aaid` not recognised after global install?**
+> Run this in PowerShell, then restart your terminal:
+> ```powershell
+> $npmBin = "$env:APPDATA\npm"
+> $current = [Environment]::GetEnvironmentVariable("Path", "User")
+> [Environment]::SetEnvironmentVariable("Path", "$current;$npmBin", "User")
+> ```
+> Or skip the fix and use `npx aaidlc` everywhere — it works without any PATH configuration.
+
+---
+
+## Three Modes
 
 ### Mode A — CLI Mode
 
-Runs agents programmatically via the terminal. Requires an API key for your chosen AI provider. Each `aaid run` command invokes an AI agent, writes the output to `aaid_artifacts/`, updates state, and triggers the relevant quality gates.
+Runs agents via the terminal. Requires an API key. Agents write output to `aaid_artifacts/`, update state, and trigger quality gates.
 
 ```bash
 aaid run pm --task requirements
@@ -150,429 +96,265 @@ aaid run architect
 aaid run dev --story E-01-01
 ```
 
-Best for: automated pipelines, CI/CD integration, batch processing of multiple stories.
+Best for: automated pipelines, CI/CD, batch story processing.
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. No API key needed — works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app. After `npx aaidlc init`, 18 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 30 slash commands appear in your Claude Code chat.
 
 ```
-/aaid-requirements
-/aaid-architecture
-/aaid-dev-story
+/aaid-requirements → /aaid-architecture → /aaid-dev-story
 ```
 
-Claude interviews you, generates the output, and **saves the files to your project automatically** using its built-in file tools. No copy-pasting.
+Claude interviews you, generates the output, and **writes files to your project automatically**. Best for: interactive work, single-developer projects.
 
-Best for: interactive work, single-developer projects, users who prefer conversational AI.
+### Mode C — Chat Mode (GitHub Copilot)
+
+Generates reusable prompt files for GitHub Copilot Chat. Run once after `aaid init`:
+
+```bash
+aaid init --copilot
+```
+
+Produces `.github/prompts/aaid-*.prompt.md` (30 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
+
+> **Coverage note**: Content generation works fully. File auto-save requires a manual copy step — Copilot shows output in chat, you save it to disk.
 
 ---
 
 ## Supported AI Providers
 
-aaidlc works with any of the following providers. Select your provider during `aaid init`.
+Select your provider during `aaid init`. All providers are used in **CLI mode** only — chat mode uses your Claude Pro subscription.
 
-| Provider | Models | API Key Variable | Notes |
-|---|---|---|---|
-| **Claude** (Anthropic) | claude-sonnet-4-6, claude-opus-4-8, claude-haiku-4-5 | `ANTHROPIC_API_KEY` | Default — recommended |
-| **OpenAI** | gpt-4o, gpt-4o-mini, o3, o3-mini | `OPENAI_API_KEY` | |
-| **Google Gemini** | gemini-2.5-pro, gemini-2.5-flash | `GOOGLE_API_KEY` | |
-| **Ollama** (local) | llama3.2, mistral, qwen2.5-coder, phi-4 | None required | Free, runs on your machine |
-| **Groq** | llama-3.3-70b, mixtral-8x7b | `GROQ_API_KEY` | OpenAI-compatible |
-| **Mistral** | mistral-large, codestral | `MISTRAL_API_KEY` | OpenAI-compatible |
-| **Together AI** | various | `TOGETHER_API_KEY` | OpenAI-compatible |
+| Provider | Models | API Key Variable |
+|---|---|---|
+| **Claude** (Anthropic) — default | claude-sonnet-4-6, claude-opus-4-8, claude-haiku-4-5 | `ANTHROPIC_API_KEY` |
+| **OpenAI** | gpt-4o, gpt-4o-mini, o3, o3-mini | `OPENAI_API_KEY` |
+| **Google Gemini** | gemini-2.5-pro, gemini-2.5-flash | `GOOGLE_API_KEY` |
+| **Ollama** (local, free) | llama3.2, mistral, qwen2.5-coder, phi-4 | None |
+| **Groq** | llama-3.3-70b, mixtral-8x7b | `GROQ_API_KEY` |
+| **Mistral** | mistral-large, codestral | `MISTRAL_API_KEY` |
+| **Together AI** | various | `TOGETHER_API_KEY` |
 
-### Setting up Ollama (local, no API key)
-
+**Ollama setup:**
 ```bash
-# Install Ollama from https://ollama.com
 ollama pull llama3.2
-
-# During aaid init, select:
-# > AI provider: OpenAI-compatible (Ollama, Groq, Mistral, Together...)
-# > Model name: llama3.2
-# > API base URL: http://localhost:11434/v1   (default)
-# > API key env: (leave blank)
+# During aaid init → OpenAI-compatible → llama3.2 → http://localhost:11434/v1
 ```
-
----
-
-## Project Structure
-
-Running `aaid init` creates the following in your project root:
-
-```
-your-project/
-│
-├── aaid.config.yaml               ← Project configuration (commit this)
-│
-├── .aaid/
-│   └── state.json                 ← Phase & sprint state tracker (gitignored)
-│
-├── .claude/
-│   └── commands/                  ← Claude Code slash commands (24 files)
-│       ├── aaid-help.md
-│       ├── aaid-chat.md
-│       ├── aaid-publish.md
-│       ├── aaid-scaffold.md
-│       ├── aaid-pattern-audit.md
-│       ├── aaid-requirements.md
-│       ├── aaid-brd.md
-│       ├── aaid-prd.md
-│       ├── aaid-backlog.md
-│       ├── aaid-competitor-analysis.md
-│       ├── aaid-gtm.md
-│       ├── aaid-marketing.md
-│       ├── aaid-architecture.md
-│       ├── aaid-migrate.md
-│       ├── aaid-write-story.md
-│       ├── aaid-dev-story.md
-│       ├── aaid-generate-tests.md
-│       ├── aaid-review-code.md
-│       ├── aaid-threat-model.md
-│       ├── aaid-generate-docs.md
-│       ├── aaid-devops.md
-│       ├── aaid-k8s.md
-│       ├── aaid-debug.md
-│       └── aaid-explain-code.md
-│
-└── aaid_artifacts/                ← All AI-generated outputs (commit these)
-    │
-    ├── planning/                  ← Strategic & technical documents
-    │   ├── requirements.md        ← Product requirements (from PM agent)
-    │   ├── brd.md                 ← Business Requirements Document
-    │   ├── prd.md                 ← Product Requirements Document
-    │   ├── backlog.md             ← Full product backlog with epics & stories
-    │   ├── architecture.md        ← System architecture & design decisions
-    │   ├── competitor-analysis.md ← Market & competitor research
-    │   ├── gtm.md                 ← Go-to-market strategy
-    │   └── adrs/                  ← Architecture Decision Records
-    │       ├── ADR-001-database-choice.md
-    │       └── ADR-002-auth-strategy.md
-    │
-    ├── tracking/
-    │   └── stories/               ← Individual story files
-    │       ├── E-01-01.md         ← Story: user login
-    │       ├── E-01-02.md         ← Story: password reset
-    │       └── E-02-01.md         ← Story: payment checkout
-    │
-    ├── docs/                      ← AI-generated documentation
-    │   └── api-reference.md       ← Detailed API reference
-    │
-    ├── templates/                 ← HTML templates for /aaid-publish
-    │   └── default.html           ← Default template (replace with your branding)
-    │
-    ├── exports/                   ← Published HTML documents (print to PDF)
-    │   └── requirements.html
-    │
-    └── implementation/
-        └── 2026-06-16/            ← Dated folders per implementation session
-            ├── E-01-01-impl.md    ← Implementation notes & AC status per story
-            ├── code-review.md     ← Code review output
-            └── debug-report.md    ← Debug session reports
-```
-
-### What each folder is for
-
-**`aaid.config.yaml`** — The single source of truth for your project configuration. Commit this to your repository. Controls which agents run, which AI provider is used, and all gate thresholds.
-
-**`.aaid/state.json`** — Tracks the current SDLC phase, sprint state, story statuses, and gate results. Automatically gitignored. Rebuilt from artifacts if lost.
-
-**`.claude/commands/`** — Markdown files that become slash commands in Claude Code. Each file is a structured prompt template. Type `/aaid-requirements` in Claude Code chat to invoke it.
-
-**`aaid_artifacts/planning/`** — Every strategic and technical document generated by the PM and Architect agents. These are plain Markdown files — readable, diffable, committable.
-
-**`aaid_artifacts/tracking/stories/`** — One file per story, in the format `E-[epic]-[story].md`. Contains the user narrative, acceptance criteria, story points, and current status.
-
-**`aaid_artifacts/docs/`** — AI-generated documentation (API reference, generated guides). Kept separate from your project's hand-written docs so the two never mix.
-
-**`aaid_artifacts/implementation/`** — Daily-dated folders containing implementation notes, code review results, and debug reports. Gives you a full audit trail of what was built and when.
-
----
-
-## The SDLC Pipeline
-
-### Phase 1 — Discovery (optional)
-
-```bash
-aaid run pm --task competitor-analysis --product "Your product"
-aaid run pm --task gtm
-```
-
-Generates market research and go-to-market strategy. Optional phases — skip for internal tools or existing products.
-
-### Phase 2 — Planning
-
-```bash
-aaid run pm --task requirements --product "Your product description"
-aaid run pm --task brd
-aaid run pm --task prd
-aaid run pm --task backlog
-```
-
-Each task reads all prior outputs automatically. The backlog agent produces a full sprint-ready backlog with epics, stories, acceptance criteria, and story point estimates.
-
-### Phase 3 — Architecture
-
-```bash
-aaid run architect
-```
-
-Reads requirements, BRD, and PRD. Produces the architecture document and Architecture Decision Records. Triggers the **design-review gate** — blocks if ADRs are missing, patterns undocumented, or no API contracts defined.
-
-### Phase 4 — Development
-
-```bash
-# Implement a specific story
-aaid run dev --story E-01-01
-
-# Or use chat mode for interactive implementation
-# → /aaid-dev-story in Claude Code
-```
-
-The dev agent reads the story, the full architecture, and all prior context. It produces a source file, a test file, and an implementation record. Triggers **code-standards**, **test-coverage**, and **security-scan** gates on each story.
-
-### Phase 5 — Review & Quality
-
-```bash
-aaid run qa
-aaid run security
-aaid run reviewer
-```
-
-Each agent produces a structured report. The reviewer agent checks against your project's specific standards and prior architectural decisions.
-
-### Phase 6 — Shipping
-
-```bash
-aaid run docs
-aaid run devops
-```
-
-Docs agent generates README updates, API documentation, and changelogs. DevOps agent generates CI/CD workflows, Dockerfiles, and environment configuration.
 
 ---
 
 ## CLI Reference
 
-CLI mode requires an API key. Install globally: `npm install -g aaidlc`
+> Requires an API key. Install globally: `npm install -g aaidlc`
 
 ---
 
-### 🛠 Project Setup
+### Project Setup
 
 | Command | Description |
 |---|---|
-| `aaid init` | Full init wizard — single-app or workspace mode. Writes an initial live context block to `CLAUDE.md`. |
-| `aaid init --hook-only` | Install pre-commit hook in an existing repo without full init (useful for legacy repos in a workspace) |
-| `aaid init --add-service` | Add a new app/service to an existing workspace config |
-| `aaid status` | Project health dashboard — artifacts, active sprint, gate results, progress |
-| `aaid migrate` | Brownfield onboarding — scans codebase, interviews you, generates requirements + architecture + backlog |
+| `aaid init` | Full init wizard — single-app or workspace mode |
+| `aaid init --hook-only` | Install pre-commit hook only (useful for legacy repos in a workspace) |
+| `aaid init --add-service` | Add a new app/service to an existing workspace |
+| `aaid init --copilot` | Generate GitHub Copilot prompt files for the current project |
+| `aaid status` | Project health dashboard — artifacts, active sprint, gate results |
+| `aaid migrate` | Brownfield onboarding — scans codebase, generates requirements + architecture + backlog |
+| `aaid index` | Build codebase symbol index + dependency graph for efficient agent context |
+| `aaid index --full` | Force full rebuild of the index |
+| `aaid index --status` | Show index age, file count, and staleness |
+
+> **Codebase Index** (`aaid index`) — Runs a pure-regex symbol extractor across your project (TypeScript, Python, Java, Go, PHP, Ruby, Rust, C#) and produces `.aaid/codeindex.json` + `.aaid/repomap.md`. All CLI agents automatically inject the repomap into their system prompt, giving them an accurate map of your codebase without scanning every file on each run. Re-run after significant code changes; the default mode is incremental (only re-parses modified files).
 
 ---
 
-### 🤖 SDLC Agents
+### SDLC Agents
 
-Each agent loads all prior phase outputs before running, so context carries forward automatically.
+Each agent loads all prior phase outputs automatically — no context copy-pasting.
 
-| Command | Agent | What it does |
+| Command | Agent | Output |
 |---|---|---|
-| `aaid run pm --task requirements` | PM | Gather and document requirements |
+| `aaid run pm --task requirements` | PM | Requirements document |
 | `aaid run pm --task brd` | PM | Business Requirements Document |
 | `aaid run pm --task prd` | PM | Product Requirements Document |
-| `aaid run pm --task backlog` | PM | Generate full backlog with epics and stories |
+| `aaid run pm --task backlog` | PM | Full backlog with epics, stories, points |
 | `aaid run pm --task gtm` | PM | Go-to-market strategy |
-| `aaid run architect` | Architect | Architecture document, ADRs, data model |
-| `aaid run dev --story STORY-001` | Dev | Implement a story end-to-end |
-| `aaid run qa` | QA | Generate and validate test suite |
-| `aaid run security` | Security | Threat model and vulnerability audit |
-| `aaid run reviewer` | Reviewer | Code review across the codebase |
-| `aaid run docs` | Docs | Generate README, API reference, guides |
-| `aaid run devops` | DevOps | CI/CD pipeline and Dockerfile |
+| `aaid run architect` | Architect | Architecture doc, ADRs, data model |
+| `aaid run dev --story STORY-001` | Dev | Source file + test file + implementation record |
+| `aaid run qa` | QA | Test suite validation |
+| `aaid run security` | Security | Threat model + vulnerability audit |
+| `aaid run reviewer` | Reviewer | Code review report |
+| `aaid run docs` | Docs | README, API reference, guides |
+| `aaid run devops` | DevOps | CI/CD pipeline, Dockerfile, docker-compose |
 
 ---
 
-### 🔒 Quality Gates
+### Quality Gates
 
-Gates run real tools (ESLint, coverage, `npm audit`, secret scanners) and block on failure.
+Gates run real tools against real code and block on failure.
 
 | Command | Description |
 |---|---|
 | `aaid gate run all` | Run all four gates in sequence |
-| `aaid gate run design-review` | Check ADR existence, patterns, god objects, API contracts |
+| `aaid gate run design-review` | ADR existence, patterns, god objects, API contracts |
 | `aaid gate run code-standards` | Lint, complexity, banned patterns, N+1 detection |
 | `aaid gate run test-coverage` | Coverage threshold, test file presence, skip detection |
 | `aaid gate run security-scan` | Secret detection, banned patterns, dependency audit |
-| `aaid gate run code-standards --staged` | Staged files only (pre-commit use) |
-| `aaid gate run code-standards --app frontend` | Workspace: scope to one app |
+| `aaid gate run code-standards --staged` | Staged files only — used by pre-commit hook |
+| `aaid gate run code-standards --app frontend` | Workspace: scope gate to one service |
 | `aaid gate skip <name> -r "reason"` | Bypass with permanent audit trail |
 | `aaid gate skip <name> -r "reason" -e 2026-08-01` | Time-limited bypass |
 | `aaid gate list-bypasses` | Show all active and expired bypasses |
 
-Gate names: `design-review` · `code-standards` · `test-coverage` · `security-scan`
-
 ---
 
-### 📊 Sprint & Epic Tracking
+### Sprint & Epic Tracking
 
 | Command | Description |
 |---|---|
-| `aaid sprint plan` | Propose a sprint from backlog stories — interactive review + confirm |
-| `aaid sprint status` | Kanban board — stories grouped by status column |
+| `aaid sprint plan` | Propose a sprint from backlog — interactive review + confirm |
+| `aaid sprint status` | Kanban board — stories grouped by status |
 | `aaid sprint progress` | Progress % overall, by sprint, and per epic |
-| `aaid sprint velocity` | Velocity history — points completed per sprint, average |
-| `aaid sprint complete` | Close active sprint, record velocity, handle incomplete stories |
-| `aaid sprint defer STORY-001 "reason"` | Move a story to the deferred backlog |
-| `aaid story add` | Add a single story to the backlog (interactive wizard) |
+| `aaid sprint velocity` | Velocity history — points per sprint, average |
+| `aaid sprint complete` | Close sprint, record velocity, handle incomplete stories |
+| `aaid sprint defer STORY-001 "reason"` | Move story to deferred backlog |
+| `aaid story add` | Add a story (interactive wizard) |
 | `aaid story start STORY-001` | Transition: backlog → in-progress |
 | `aaid story review STORY-001` | Transition: in-progress → in-review |
 | `aaid story done STORY-001` | Transition: any → done |
 | `aaid story block STORY-001 "reason"` | Transition: any → blocked |
-| `aaid epic list` | List all epics with status, progress bar, and story count |
+| `aaid epic list` | List epics with status, progress, story count |
 | `aaid epic add` | Create a new epic (interactive wizard) |
-| `aaid epic update EPIC-001 in-progress` | Update an epic's status |
+| `aaid epic update EPIC-001 in-progress` | Update epic status |
 
-**Story statuses:** `backlog` → `in-progress` → `in-review` → `done` (or `blocked` / `deferred` at any point)
+**Story lifecycle:** `backlog` → `in-progress` → `in-review` → `done` (or `blocked` / `deferred` at any point)
 
 ---
 
-### 🔧 Skills (portable prompts)
+### Skills
 
-Skills are reusable AI prompts that work without a config file — paste the output into any AI chat.
+Portable AI prompts — work without a config file, paste into any AI chat.
 
 ```bash
-aaid skill list                                   # List all available skills
-aaid skill write-story "user login with OAuth"    # Generate a story card
-aaid skill design-architecture "payment service"  # Architecture prompt
-aaid skill generate-tests src/payments.ts         # Test generation prompt
-aaid skill review-code src/                       # Code review prompt
-aaid skill threat-model                           # Security threat model
-aaid skill generate-docs "UserService"            # Documentation prompt
-aaid skill competitor-analysis "product name"     # Market research
-aaid skill gtm "product name"                     # GTM strategy
+aaid skill list
+aaid skill write-story "user login with OAuth"
+aaid skill design-architecture "payment service"
+aaid skill generate-tests src/payments.ts
+aaid skill review-code src/
+aaid skill threat-model
+aaid skill competitor-analysis "product name"
 ```
 
 ---
 
-## Chat Mode — Slash Commands
+## Chat Commands — Claude Code
 
-After `npx aaidlc init`, **29 slash commands** are generated inside `.claude/commands/` and become available in Claude Code chat.
+After `aaid init`, **30 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
 
-**No API key required** — chat mode works with a Claude Pro subscription via the Claude Code VS Code extension or desktop app.
+> **Commands not showing?** Press `Ctrl+Shift+P` → **Developer: Reload Window** after init.
 
-> **Commands not showing up?** Claude Code does not pick up new command files automatically. After running `npx aaidlc init`, press `Ctrl+Shift+P` → **Developer: Reload Window** and the commands will appear.
-
-Type `/aaid-` in Claude Code chat to see all 29 commands as autocomplete suggestions. Run `/aaid-help` at any time for the in-chat reference.
+Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions. Run `/aaid-help` for the in-chat reference.
 
 ---
 
-### 🛠 Utility & Navigation
+### Utility & Navigation
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `/aaid-help` | Show the full command reference, grouped by category, with CLI equivalents |
-| `/aaid-chat` | Open a conversation with a specialist — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context |
+| `/aaid-help` | Full command reference grouped by category with CLI equivalents |
+| `/aaid-chat` | Open a conversation with a specialist — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs — loaded with your project context |
 
 ---
 
-### 📋 Planning & Discovery
+### Planning & Discovery
 
-Run these early in a project. The documents they produce feed every downstream agent and command.
-
-| Command | What it produces |
+| Command | Output |
 |---|---|
-| `/aaid-migrate` | **Start here for existing projects.** Reads your codebase, interviews you, generates `requirements.md` + `architecture.md` + `backlog.md` |
+| `/aaid-migrate` | **Start here for existing projects.** Reads your codebase → `requirements.md` + `architecture.md` + `backlog.md` |
 | `/aaid-requirements` | Interview-driven requirements document |
-| `/aaid-brd` | Formal Business Requirements Document — objectives, scope, stakeholders, risks |
-| `/aaid-prd` | Product Requirements Document — personas, user journeys, functional specs, open questions |
-| `/aaid-backlog` | Full prioritised backlog with epics, stories, and Fibonacci story point estimates |
+| `/aaid-brd` | Business Requirements Document — objectives, scope, stakeholders, risks |
+| `/aaid-prd` | Product Requirements Document — personas, user journeys, functional specs |
+| `/aaid-backlog` | Full prioritised backlog with epics, stories, Fibonacci estimates |
 | `/aaid-competitor-analysis` | Market landscape, competitor matrix, positioning opportunities |
-| `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register |
-| `/aaid-marketing` | Full marketing content pack — positioning, landing page copy, Product Hunt kit, launch email sequence, social posts, SEO briefs, 4-week content calendar |
+| `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases |
+| `/aaid-marketing` | Full marketing content pack — positioning, landing page, Product Hunt kit, email sequence, social posts, SEO briefs |
 
 ---
 
-### 🏗 Architecture & Design
+### Architecture & Design
 
-| Command | What it produces |
+| Command | Output |
 |---|---|
 | `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model |
-| `/aaid-scaffold` | Apply a design pattern layer (clean-architecture, hexagonal, CQRS, event-driven, repository…) on top of your project structure |
-| `/aaid-pattern-audit` | Audit existing codebase against its target architecture — scores 6 dimensions, lists every violation with file + line, produces migration roadmap |
+| `/aaid-scaffold` | Apply a design pattern (clean-architecture, hexagonal, CQRS, event-driven, repository…) to your project structure |
+| `/aaid-pattern-audit` | Audit codebase against target architecture — scores 6 dimensions, lists every violation with file + line, produces migration roadmap |
 
 ---
 
-### 💻 Development
+### Development
 
-| Command | What it produces |
+| Command | Output |
 |---|---|
-| `/aaid-write-story` | Write a single user story card with acceptance criteria |
-| `/aaid-dev-story` | Implement a story end-to-end — source files + test files + implementation record |
-| `/aaid-generate-tests` | Generate a complete, runnable test suite for a source file or component |
+| `/aaid-write-story` | Write a user story card with acceptance criteria |
+| `/aaid-dev-story` | Implement a story end-to-end — source file + test file + implementation record |
+| `/aaid-generate-tests` | Complete, runnable test suite for a source file or component |
 
 ---
 
-### 🔒 Quality & Security
+### Quality & Security
 
-| Command | What it produces |
+| Command | Output |
 |---|---|
-| `/aaid-review-code` | PR-style code review — inline findings, quality scores, final verdict (APPROVED / CHANGES_REQUESTED) |
-| `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation priority list |
+| `/aaid-review-code` | PR-style code review — inline findings, quality scores, final verdict |
+| `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation list |
 
 ---
 
-### 🚀 DevOps & Infrastructure
+### DevOps & Infrastructure
 
-| Command | What it produces |
+| Command | Output |
 |---|---|
-| `/aaid-devops` | CI/CD pipeline (GitHub Actions), Dockerfile, docker-compose, .env.example, branch protection guidance. Real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS |
-| `/aaid-k8s` | Full Kubernetes manifest set — Namespace, Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, Secret template, kustomization.yaml |
+| `/aaid-devops` | GitHub Actions CI/CD, Dockerfile, docker-compose, .env.example. Real deploy steps for Fly.io, Railway, AWS ECS, Kubernetes, DigitalOcean, Render, or bare VPS |
+| `/aaid-k8s` | Full Kubernetes manifest set — Deployment, Service, Ingress, HPA, PDB, NetworkPolicy, ConfigMap, kustomization.yaml |
 
 ---
 
-### 📊 Sprint & Tracking
+### Sprint & Tracking
 
-Use these daily to manage your sprint board, epics, and story lifecycle.
-
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `/aaid-sprint-board` | Render the current sprint Kanban board — stories by column, blockers highlighted, sprint health summary. Offers to update story statuses inline |
-| `/aaid-standup` | Daily standup report — what completed yesterday, what's in progress today, what's blocked. Offers to record status updates conversationally |
-| `/aaid-epic-status` | Epic progress dashboard — per-epic progress bars, story breakdown by status, risk flags, recommended focus areas |
-| `/aaid-story-update` | Conversational story lifecycle transitions — "I finished STORY-003", "STORY-005 is blocked on X". Reads current state and applies changes |
-| `/aaid-backlog-groom` | AI-assisted backlog grooming session — re-scores estimates, splits large stories, identifies gaps, re-prioritises. Updates `backlog.md` |
+| `/aaid-sprint-plan` | Interactive sprint planning — shows backlog by epic, asks for goal + duration + story selection, writes sprint to state.json |
+| `/aaid-sprint-board` | Render the current Kanban board — stories by column, blockers highlighted, sprint health summary |
+| `/aaid-standup` | Daily standup report — completed, in-progress, blocked. Accepts conversational status updates |
+| `/aaid-epic-status` | Epic progress dashboard — per-epic bars, story breakdown, risk flags, recommended focus |
+| `/aaid-story-update` | Conversational story transitions — "I finished STORY-003", "STORY-005 is blocked on X" |
+| `/aaid-backlog-groom` | AI-assisted grooming — re-scores estimates, splits large stories, identifies gaps, creates/assigns epics |
 
 ---
 
-### 🔧 Daily Workflow
+### Daily Workflow & Docs
 
-| Command | What it does |
+| Command | Description |
 |---|---|
 | `/aaid-debug` | Structured root cause analysis for any error or unexpected behaviour |
-| `/aaid-explain-code` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas. Chat response only |
-
----
-
-### 📄 Docs & Publishing
-
-| Command | What it produces |
-|---|---|
+| `/aaid-explain-code` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas |
 | `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING guide, or component deep-dives |
-| `/aaid-publish` | Convert any artifact markdown to a formatted HTML document ready to share or print as PDF |
+| `/aaid-publish` | Convert any artifact markdown to formatted HTML — open in browser and print to PDF |
 
 ---
 
 ### Recommended Flows
 
-**New project (greenfield):**
+**New project:**
 ```
-/aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
+/aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog
+→ /aaid-sprint-plan → /aaid-dev-story (per story)
 Daily: /aaid-standup → /aaid-story-update → /aaid-sprint-board
 ```
 
-**Existing / legacy project:**
+**Existing project:**
 ```
-/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold → /aaid-dev-story (new features)
+/aaid-migrate → /aaid-pattern-audit → /aaid-scaffold → /aaid-dev-story
 ```
 
 **Launch preparation:**
@@ -585,230 +367,177 @@ Daily: /aaid-standup → /aaid-story-update → /aaid-sprint-board
 /aaid-pattern-audit → /aaid-review-code → /aaid-threat-model
 ```
 
-**Not sure where to start?** Run `/aaid-chat` and pick a specialist — they'll read your project context and guide you to the right next step.
+**Not sure where to start?** Run `/aaid-chat` and pick a specialist.
 
 ---
 
-### How slash commands work
+## Chat Commands — GitHub Copilot
 
-Every command interviews you before generating output — targeted questions one at a time, not a form dump. For example `/aaid-dev-story` asks:
+```bash
+aaid init --copilot
+```
 
-1. Is this production work or a prototype/spike? *(relaxes requirements for spikes)*
-2. Paste the story — user narrative and acceptance criteria
-3. What file path should be created or modified?
-4. Any existing interfaces or base classes to implement?
-5. Related completed stories for context?
+Generates:
+- **`.github/prompts/aaid-*.prompt.md`** — all 30 prompts in Copilot's reusable-prompt format
+- **`.github/copilot-instructions.md`** — project context + prompt list + file context guidance
 
-Then it generates the source file, test file, and implementation record — and saves all three directly to your project using Claude Code's file tools. No copy-pasting.
+Invoke in Copilot Chat with `#aaid-requirements`, `#aaid-dev-story`, etc.
+
+**Include file context** for best results:
+```
+#file:.aaid/state.json #aaid-sprint-board
+#file:aaid_artifacts/planning/requirements.md #aaid-dev-story
+```
+
+> Re-run `aaid init --copilot` after `aaid init --add-service` to regenerate prompts with the new service included.
 
 ---
 
-## Configuration Reference
+## Configuration
 
-`aaid.config.yaml` is created in your project root by `aaid init`. Every option is shown below with its default value.
+`aaid.config.yaml` is created by `aaid init`. Commit this file to your repository.
 
 ```yaml
 project:
   name: "my-project"
   language: typescript    # typescript | python | java | php | go | csharp | ruby | rust
-  framework: nextjs       # react | nextjs | vue | nuxt | angular | svelte | nestjs | express
-                          # fastify | django | fastapi | flask | spring-boot | quarkus
-                          # laravel | symfony | gin | echo | fiber | aspnet-core | rails
-                          # axum | actix | none
+  framework: nextjs       # react | nextjs | vue | nestjs | express | django | fastapi
+                          # flask | spring-boot | laravel | gin | aspnet-core | rails | none
   patterns:
-    - clean-architecture  # applied by all agents as the design standard
-    - repository          # additional pattern for code generation
+    - clean-architecture
+    - repository
 
 agents:
-  enabled:
-    - pm
-    - architect
-    - dev
-    - qa
-    - security
-    - reviewer
-    - docs
-    - devops
-
-  # AI provider — choose one
+  enabled: [pm, architect, dev, qa, security, reviewer, docs, devops]
   ai_provider: claude     # claude | openai | gemini | openai-compatible
-
-  # Model for selected provider
   model: claude-sonnet-4-6
-
-  # Environment variable that holds your API key
   api_key_env: ANTHROPIC_API_KEY
-
-  # Required only for openai-compatible providers (Ollama, Groq, Mistral, etc.)
-  # base_url: "http://localhost:11434/v1"
+  # base_url: "http://localhost:11434/v1"   # Ollama / Groq / Mistral
 
 standards:
   enforce: strict         # strict | warn | off
-  rules:
-    - typescript.standards  # built-in ruleset for your stack
 
 gates:
-  maxRetries: 3           # how many times an agent retries after gate failure
-
-  design_review:
-    enabled: true
-    blocking: true
-    require_adr: true     # ADR must exist before development can start
-
-  code_standards:
-    enabled: true
-    blocking: true
-    max_lint_errors: 0    # zero tolerance
-    max_complexity: 10    # cyclomatic complexity limit
-
-  test_coverage:
-    enabled: true
-    blocking: true
-    minimum_coverage: 80  # percentage
-    require_unit_tests: true
-    require_integration_tests: true
-
-  security_scan:
-    enabled: true
-    blocking: true
-    fail_on:
-      - critical
-      - high               # medium and low are warnings only
-
-# Optional: enable discovery phases
-discovery:
-  competitor_analysis: false
-  gtm_strategy: false
+  maxRetries: 3
+  design_review:    { enabled: true, blocking: true, require_adr: true }
+  code_standards:   { enabled: true, blocking: true, max_lint_errors: 0, max_complexity: 10 }
+  test_coverage:    { enabled: true, blocking: true, minimum_coverage: 80 }
+  security_scan:    { enabled: true, blocking: true, fail_on: [critical, high] }
 ```
 
-### Provider configuration examples
+### Provider examples
 
-**Claude (default)**
 ```yaml
-agents:
-  ai_provider: claude
-  model: claude-sonnet-4-6
-  api_key_env: ANTHROPIC_API_KEY
-```
+# OpenAI
+agents: { ai_provider: openai, model: gpt-4o, api_key_env: OPENAI_API_KEY }
 
-**OpenAI**
-```yaml
-agents:
-  ai_provider: openai
-  model: gpt-4o
-  api_key_env: OPENAI_API_KEY
-```
+# Gemini
+agents: { ai_provider: gemini, model: gemini-2.5-pro, api_key_env: GOOGLE_API_KEY }
 
-**Google Gemini**
-```yaml
-agents:
-  ai_provider: gemini
-  model: gemini-2.5-pro
-  api_key_env: GOOGLE_API_KEY
-```
+# Ollama (local — no API key)
+agents: { ai_provider: openai-compatible, model: llama3.2, base_url: "http://localhost:11434/v1" }
 
-**Ollama (local — no API key)**
-```yaml
-agents:
-  ai_provider: openai-compatible
-  model: llama3.2
-  base_url: "http://localhost:11434/v1"
-```
-
-**Groq**
-```yaml
-agents:
-  ai_provider: openai-compatible
-  model: llama-3.3-70b-versatile
-  api_key_env: GROQ_API_KEY
-  base_url: "https://api.groq.com/openai/v1"
+# Groq
+agents: { ai_provider: openai-compatible, model: llama-3.3-70b-versatile, api_key_env: GROQ_API_KEY, base_url: "https://api.groq.com/openai/v1" }
 ```
 
 ---
 
 ## Quality Gates
 
-Quality gates run automatically when agents complete their work. A failed gate blocks the pipeline and returns specific remediation steps. Agents retry up to `maxRetries` times before marking a story blocked.
+Gates run automatically when agents complete work. A failed gate blocks the pipeline and returns specific remediation steps.
 
 ### Gate 1 — Design Review
 
 Runs after the architecture phase. Checks the architecture document, not code.
 
-| Check | What it verifies | Severity |
-|---|---|---|
-| ADR exists | At least one Architecture Decision Record in `aaid_artifacts/planning/adrs/` | High |
-| Patterns documented | Every pattern in your config is mentioned in the architecture output | High |
-| No god objects | No component has more than 5 listed responsibilities | Medium |
-| API contracts | Architecture output contains endpoint / OpenAPI / contract definitions | Medium |
-| Data model | Architecture output contains schema / entity / database design | Medium |
-| README exists | `README.md` present in project root with ≥ 10 non-empty lines | High |
-| CHANGELOG exists | `CHANGELOG.md` present with at least one dated entry | High |
+| Check | Severity |
+|---|---|
+| At least one ADR in `aaid_artifacts/planning/adrs/` | High |
+| Every configured pattern mentioned in architecture output | High |
+| No component with more than 5 listed responsibilities | Medium |
+| API contracts / endpoint definitions present | Medium |
+| Schema / data model / entity design present | Medium |
+| `README.md` exists with ≥ 10 non-empty lines | High |
+| `CHANGELOG.md` exists with at least one dated entry | High |
 
 ### Gate 2 — Code Standards
 
-Runs after the development phase. Checks your actual source files.
+Runs after the development phase on actual source files.
 
-| Check | What it verifies | Severity |
-|---|---|---|
-| Syntax | Always-available compile/parse check using a tool built into the language runtime — `php -l`, `python -m py_compile`, `javac`, `ruby -c`, `go vet`, `cargo check`, `dotnet build`. Runs before the linter so syntax errors are caught even when the linter is not installed. | High |
-| Lint | Runs your stack's linter (`eslint`, `ruff`, `phpcs`, `golangci-lint`, `rubocop`, `cargo clippy`, `dotnet build`) — zero errors required | High |
-| Banned patterns | Language-specific anti-patterns: `: any`, `@ts-ignore`, `eval()`, `SELECT *` and more per language | High |
-| N+1 queries | Detects database query calls inside loop constructs | High |
-
-**Banned patterns by language:**
-
-| Language | Banned |
+| Check | Severity |
 |---|---|
-| TypeScript | `: any`, `@ts-ignore`, `eval()`, `dangerouslySetInnerHTML`, `v-html=`, `SELECT *` |
-| Python | `eval()`, `exec()`, `print()` in production code, `SELECT *` |
-| PHP | SQL string concatenation with variables, `eval()`, `SELECT *` |
-| Java | `System.out.print`, `Runtime.exec()`, `SELECT *` |
-| Go | `fmt.Print` in production code, `os/exec` without validation, `SELECT *` |
-| Ruby | `eval()`, `send()` with user input, `SELECT *` |
-| Rust | `unsafe {}` blocks without comment justification, `unwrap()` in production paths |
-| C# | `Console.Write` in production code, raw SQL string concat, `SELECT *` |
+| Syntax check via built-in runtime tool (`php -l`, `python -m py_compile`, `javac`, `ruby -c`, `go vet`, `cargo check`, `dotnet build`) | High |
+| Zero linter errors (`eslint`, `ruff`, `phpcs`, `golangci-lint`, `rubocop`, `cargo clippy`) | High |
+| No language-specific banned patterns (`:any`, `eval()`, `SELECT *`, etc.) | High |
+| No database query calls inside loop constructs (N+1 detection) | High |
 
 ### Gate 3 — Test Coverage
 
-Runs after the testing phase. Checks your test files and coverage report.
+Runs after the testing phase.
 
-| Check | What it verifies | Severity |
-|---|---|---|
-| Test files exist | Every source file has a corresponding `.test.ts` / `.spec.ts` file | High |
-| Coverage threshold | `coverage/coverage-summary.json` shows ≥ 80% line coverage | High |
-| No unjustified skips | `it.skip()` / `test.skip()` must have a `//` justification comment | Medium |
-| No empty test files | Every test file contains at least one `expect` / `assert` / `toBe` | Medium |
+| Check | Severity |
+|---|---|
+| Every source file has a corresponding test file | High |
+| `coverage/coverage-summary.json` shows ≥ 80% line coverage | High |
+| No unjustified `it.skip()` / `test.skip()` | Medium |
+| No empty test files (must contain at least one assertion) | Medium |
 
-To generate the coverage report: `npx jest --coverage`
+Generate coverage: `npx jest --coverage`
 
 ### Gate 4 — Security Scan
 
-Runs after the security phase. Three independent tiers.
-
-| Check | What it verifies | Severity |
-|---|---|---|
-| Secret detection | AWS keys, GitHub tokens, private keys, DB URLs with credentials, API keys, Stripe keys | Critical |
-| Banned security patterns | `eval()`, SQL string concat, `innerHTML =`, `document.write()`, shell exec concat | Critical / High |
-| Security headers | Checks for `helmet` (Node), `flask-talisman` (Python), `SecureHeaders` (Laravel), Spring Security headers (Java) | High |
-| Dependency audit | Runs `npm audit` / `pip-audit` / `composer audit` — fails on vulnerabilities | High |
-| Security agent coverage | Verifies security report covers OWASP, authentication, input validation, threat model | Medium |
+| Check | Severity |
+|---|---|
+| No AWS keys, GitHub tokens, private keys, DB URLs with credentials, Stripe keys | Critical |
+| No `eval()`, SQL string concat, `innerHTML =`, `document.write()`, shell exec concat | Critical / High |
+| Security headers middleware present (`helmet`, `flask-talisman`, Spring Security, etc.) | High |
+| `npm audit` / `pip-audit` / `composer audit` / `dotnet list package --vulnerable` passes | High |
 
 ---
 
 ## Supported Stacks
 
-Gate tooling is keyed on **language**. Framework (React, NestJS, Django, etc.) adds context to agent prompts but does not change which tools run.
+Gate tooling is keyed on **language**. Framework adds context to agent prompts but does not change which tools run.
 
-| Language | Linter | Test runner | Dependency audit |
+| Language | Lint / Build check | Test runner | Audit |
 |---|---|---|---|
-| TypeScript | ESLint + @typescript-eslint | Jest / Vitest | npm audit |
+| TypeScript | ESLint | Jest / Vitest | npm audit |
 | Python | Ruff | pytest | pip-audit |
-| PHP | phpcs (PHP_CodeSniffer) | PHPUnit + Pest | composer audit |
-| Java | Checkstyle | JUnit 5 + Mockito | OWASP Dependency Check (mvn) |
+| PHP | phpcs | PHPUnit / Pest | composer audit |
+| Java | Checkstyle | JUnit 5 | OWASP Dependency Check |
 | Go | golangci-lint | go test | govulncheck |
 | Ruby | RuboCop | RSpec | bundler-audit |
 | Rust | cargo clippy | cargo test | cargo audit |
-| C# | dotnet format | dotnet test | dotnet list package --vulnerable |
+| **C# (.NET)** | **dotnet build** | **dotnet test** | **dotnet list package --vulnerable** |
+
+**.NET framework choices** (selected during `aaid init`):
+ASP.NET Core · Minimal API · Blazor Server · Blazor WebAssembly · gRPC · MAUI · WPF · Console / Class Library
+
+**.NET coverage**: run `dotnet test --collect:"XPlat Code Coverage"` with the `coverlet.collector` package — the gate reads `TestResults/**/coverage.cobertura.xml` automatically.
+
+---
+
+## Project Structure
+
+```
+your-project/
+├── aaid.config.yaml               ← Project config (commit this)
+├── .aaid/
+│   └── state.json                 ← Sprint & phase state (gitignored)
+├── .claude/
+│   └── commands/                  ← 30 Claude Code slash commands
+├── .github/                       ← Created by aaid init --copilot
+│   ├── copilot-instructions.md    ← Copilot workspace context
+│   └── prompts/                   ← 30 Copilot prompt files
+└── aaid_artifacts/
+    ├── planning/                  ← requirements.md, architecture.md, backlog.md, adrs/
+    ├── tracking/stories/          ← E-01-01.md, E-01-02.md …
+    ├── implementation/            ← Dated folders per session
+    ├── docs/                      ← API reference, generated guides
+    ├── templates/                 ← HTML templates for /aaid-publish
+    └── exports/                   ← Published HTML documents
+```
 
 ---
 
@@ -816,103 +545,67 @@ Gate tooling is keyed on **language**. Framework (React, NestJS, Django, etc.) a
 
 ### Slash commands not showing in Claude Code
 
-After running `npx aaidlc init`, Claude Code does not detect the new `.claude/commands/` files until you reload the window.
+After `aaid init`, press `Ctrl+Shift+P` (or `Cmd+Shift+P`) → **Developer: Reload Window**.
 
-**Fix:** Press `Ctrl+Shift+P` (or `Cmd+Shift+P` on Mac) → type **Developer: Reload Window** → Enter.
+### `aaid` not found after global install (Windows)
 
-After reload, type `/aaid-` in the Claude Code chat panel and the commands will appear as suggestions.
-
----
-
-### `aaid` command not found after global install (Windows)
-
-npm's global bin folder is not in your PATH. Use `npx` instead — it requires no PATH configuration:
-
-```bash
-npx aaidlc init
-npx aaidlc status
-npx aaidlc gate run all
-```
-
-Or fix PATH permanently by running this in PowerShell and restarting the terminal:
+Use `npx aaidlc` instead, or fix PATH permanently:
 ```powershell
 [System.Environment]::SetEnvironmentVariable("PATH", $env:PATH + ";$(npm config get prefix)", "User")
 ```
-
----
+Restart your terminal after running this.
 
 ### `No aaid.config.yaml found`
 
-You are running an `aaid` command outside a project that has been initialised. Run `aaid init` first, or `cd` into your project directory.
+Run `aaid init` first, or `cd` into your project directory.
 
-### `Missing API key. Set the ANTHROPIC_API_KEY environment variable`
-
-Export your API key before running CLI mode:
+### Missing API key error
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # Claude
-export OPENAI_API_KEY=sk-...          # OpenAI
-export GOOGLE_API_KEY=AIza...         # Gemini
+export ANTHROPIC_API_KEY=sk-ant-...
+export OPENAI_API_KEY=sk-...
+export GOOGLE_API_KEY=AIza...
 ```
 
-For permanent setup, add the export to your shell profile (`.bashrc`, `.zshrc`, or Windows environment variables).
+Add to your shell profile (`.bashrc`, `.zshrc`) for permanent setup.
 
-### Gate fails immediately with `eslint is not installed`
+### `eslint is not installed`
 
-aaidlc runs your project's own linter. Install ESLint in your project:
-
+aaidlc runs your project's own linter. Install it:
 ```bash
 npm install --save-dev eslint @typescript-eslint/parser @typescript-eslint/eslint-plugin
 ```
 
-### Gate fails with `No coverage report found`
-
-Run your test suite with coverage before running the gate:
+### `No coverage report found`
 
 ```bash
 npx jest --coverage
 ```
 
-The gate reads `coverage/coverage-summary.json`. Ensure your Jest config has `coverageReporters: ['json-summary']`.
+Ensure Jest config has `coverageReporters: ['json-summary']`.
 
-### `openai-compatible` provider returns connection refused
-
-If using Ollama, make sure the Ollama server is running:
+### Ollama connection refused
 
 ```bash
 ollama serve
+ollama list   # verify model is pulled
 ```
 
-Then verify the model is pulled: `ollama list`
+### Pre-commit hook not triggering
 
-### State gets out of sync
-
-If `.aaid/state.json` is corrupted or deleted, reset it:
-
-```bash
-aaid init --reset-state
-```
-
-This reinitialises the state file without touching your artifacts or config.
+The hook requires a `.git` directory at the workspace root (monorepo) or inside each service directory (polyrepo). Re-run `aaid init --hook-only` after confirming your git setup.
 
 ---
 
 ## Contributing
 
-1. Fork and clone the repository
-2. `npm install`
-3. `npm run build` — must produce zero TypeScript errors
-4. `npm test` — all tests must pass
-5. `npm run lint` — zero ESLint errors
-6. Open a pull request with a description of what changed and why
+1. Fork and clone the repo
+2. `npm install && npm run build` — must produce zero TypeScript errors
+3. `npm test` — all tests must pass
+4. `npm run lint` — zero ESLint errors
+5. Open a PR with a description of what changed and why
 
-Please follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages:
-
-```
-feat: add support for new provider
-fix: resolve gate false positive on empty src directory
-docs: update configuration reference
-```
+Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`
 
 ---
 
