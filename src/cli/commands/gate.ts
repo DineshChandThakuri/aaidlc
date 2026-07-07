@@ -153,8 +153,9 @@ export function registerGateCommand(program: Command): void {
     .requiredOption('-r, --reason <reason>', 'Why this gate is being bypassed (required)')
     .option('-e, --expires <date>', 'Bypass expiry date in YYYY-MM-DD format (omit = permanent)')
     .action(async (name: string, opts: { reason: string; expires?: string }) => {
-      if (!GATE_NAMES.includes(name as typeof GATE_NAMES[number])) {
-        logger.error(`Unknown gate: "${name}". Valid gates: ${GATE_NAMES.join(' | ')}`)
+      const skippable = [...GATE_NAMES, 'adversarial-review']
+      if (!skippable.includes(name as typeof skippable[number])) {
+        logger.error(`Unknown gate: "${name}". Valid gates: ${skippable.join(' | ')}`)
         process.exit(1)
       }
 

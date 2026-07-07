@@ -57,6 +57,11 @@ const configSchema = z.object({
     security_scan: gateConfigSchema.extend({
       fail_on: z.array(z.enum(['critical', 'high', 'medium', 'low'] as [SeverityLevel, ...SeverityLevel[]])).default(['critical', 'high']),
     }).default({}),
+    adversarial_review: z.object({
+      enabled:  z.boolean().default(true),
+      blocking: z.boolean().default(false),   // advisory by default — opt in to blocking
+      block_on: z.array(z.enum(['critical', 'high', 'medium', 'low'] as [SeverityLevel, ...SeverityLevel[]])).default(['critical']),
+    }).default({}),
   }).default({}),
   gate_phases: z.record(z.array(z.object({
     gate: z.string(),

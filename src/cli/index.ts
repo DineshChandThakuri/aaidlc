@@ -11,6 +11,8 @@ import { registerStandupCommand } from './commands/standup.js'
 import { registerEpicCommand } from './commands/epic.js'
 import { registerMigrateCommand } from './commands/migrate.js'
 import { registerRestructureCommand } from './commands/restructure.js'
+import { registerMemoryCommand } from './commands/memory.js'
+import { registerReviewCommand } from './commands/review.js'
 import { registerIndexCommand } from './commands/codeindex.js'
 
 const program = new Command()
@@ -18,7 +20,7 @@ const program = new Command()
 program
   .name('aaid')
   .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
-  .version('0.7.0')
+  .version('1.2.0')
 
 registerInitCommand(program)
 registerRunCommand(program)
@@ -30,6 +32,8 @@ registerStandupCommand(program)
 registerEpicCommand(program)
 registerMigrateCommand(program)
 registerRestructureCommand(program)
+registerMemoryCommand(program)
+registerReviewCommand(program)
 registerIndexCommand(program)
 
 program.parseAsync(process.argv).catch(err => {

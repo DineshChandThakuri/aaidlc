@@ -7,27 +7,132 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.2.0] — 2026-07-07
+
+### Changed — pre-commit hook runs every gate (no short-circuit)
+
+The generated pre-commit hook chained gates with `&&`, so if `code-standards` failed (a lint error, or a missing linter like phpcs), `security-scan` **never ran** — its findings, including hardcoded secrets, stayed hidden until the earlier gate happened to pass. Security checks should never be gated behind code quality.
+
+The hook now runs **all** gates, surfaces every failure in a single commit attempt, and blocks the commit if **any** gate fails — via an accumulated exit code (`|| FAILED=1` … `exit "$FAILED"`), not a bare `;` (which would have masked an earlier gate's failure whenever a later gate passed). Applies to single-repo, monorepo, and polyrepo hooks.
+
+**Regenerate existing hooks after upgrading** — run `aaid init --hook-only`.
+
+---
+
+## [1.1.0] — 2026-07-07
+
+### Fixed — polyrepo pre-commit hook ran the gate outside the git repo
+
+In a polyrepo workspace (each service has its own `.git`), the generated per-service pre-commit hook `cd`-ed up to the workspace root to locate `aaid.config.yaml`. But in a polyrepo the workspace root isn't a git repo, so every `git diff --cached` call failed and `code-standards` / `security-scan` passed on an empty set — hardcoded secrets and other issues slipped through on commit, even though the same gate caught them when run directly from the service.
+
+The generated hook now runs from the service's own repo root (`cd "$(git rev-parse --show-toplevel)"`) and discovers `aaid.config.yaml` by searching upward. Single-repo and monorepo hooks were unaffected.
+
+**Existing polyrepo projects must regenerate their hooks after upgrading** — run `aaid init --hook-only` (ensure app paths in `aaid.config.yaml` are correct), or update the `cd` line in each service's `.git/hooks/pre-commit` by hand.
+
+---
+
+## [1.0.0] — 2026-07-07
+
+First stable release. Consolidates the 0.7.x line into a 1.0 milestone: enforced quality gates, adversarial review (advisory or blocking), persistent context and cross-session memory, versioned co-located artifacts, guided onboarding, and a test suite.
+
+### Fixed — pre-commit gates could silently pass without scanning staged files
+
+Two path-resolution bugs in `getStagedFiles()` caused `code-standards` and `security-scan` to run on an **empty file set and pass green without scanning anything** (fail-open — hardcoded secrets and other issues slipped through):
+
+1. **Subdirectory / nested layout** — staged paths from `git diff --cached --name-only` are relative to the **repo root**, but were resolved against the current directory. Committing from any subdirectory made every path resolve wrong and get dropped. Now resolved against `git rev-parse --show-toplevel`.
+2. **Polyrepo workspace `--app` scoping** — when a service has its own `.git`, the repo root already *is* the app directory, but the `--app` filter re-applied the app path (scoping to `app/app/`) and filtered everything out. The filter now detects when the repo root is the app's own repo and skips the redundant scoping; monorepo scoping is unchanged.
+
+Added regression tests for the subdirectory, polyrepo, and monorepo cases.
+
+### Refreshed default publish template
+
+The default HTML template (`aaid_artifacts/templates/default.html`, used by `/aaid-publish`) has a new editorial design — engineering title-block cover, numbered section headings, refined typography and print styles. Adds an `{{owner_name}}` placeholder (filled during publish). Freshly initialized projects get the new template; existing projects keep their current one unless you delete `aaid_artifacts/templates/default.html` and re-init.
+
+### Multi-lens adversarial review
+
+`aaid review` / `/aaid-review` now run as a **panel of independent reviewers** rather than a single pass — artifact reviews convene a Skeptic (consistency), Builder (completeness/feasibility), Breaker (ambiguity/edge cases) and Tester (testability); code reviews run Correctness, Security and Maintainability lenses — then synthesize deduplicated, severity-tagged findings (taking the higher severity on disagreement).
+
+### Blocking-review gate (opt-in)
+
+The adversarial review can now **enforce**, not just advise. A new optional gate reads each artifact's `review.md` verdict and blocks phase progression when it fails:
+
+```yaml
+gates:
+  adversarial_review: { enabled: true, blocking: false, block_on: [critical] }
+```
+
+- **Advisory by default** (`blocking: false`) — reviews still just write `review.md`.
+- With `blocking: true`, `aaid sprint plan` halts if a planning artifact's review has a `NOT_READY`/`CHANGES_REQUESTED` verdict or a finding at a `block_on` severity — until fixed or overridden with `aaid gate skip adversarial-review -r "reason"` (audit-trailed).
+- Severity-gated (defaults to `critical` only), because a semantic LLM verdict shouldn't hard-block on low-confidence findings.
+
+### `/aaid-tutorial`
+
+A guided, step-by-step onboarding command. It asks whether you're on a **new** or **existing (brownfield)** project, then walks through exactly which commands to run, **where** (chat vs terminal), and **why** — from `init` through the build loop. Listed at the top of `/aaid-help`.
+
+### Clearer guided next steps
+
+Every suggested next step now states **where** to run it. Chat suggestions lead with the `/aaid-…` command and mark CLI-only actions "(CLI, in terminal)"; CLI hints lead with the `aaid …` form and pair the chat alternative.
+
+- **Fixed a broken suggestion** — `aaid sprint create` (which doesn't exist) is now `aaid sprint plan` / `/aaid-sprint-plan` everywhere it was referenced.
+- **Brownfield onboarding order** — after `aaid migrate` / `/aaid-migrate`, the guidance now leads with **`aaid index`** to prime codebase context and cut token usage, then quality gates, then sprint planning — instead of jumping straight to a sprint.
+- Every planning/dev/review "What's next" section was swept to lead with the chat command and label CLI-only steps.
+
+### Tests
+
+Added a Jest (ts-jest) test suite — the project previously had none. Initial coverage: the memory writer, the blocking-review gate, and the v0.7 per-story artifact layout (14 tests). Run with `npm test`.
+
+---
+
+## [0.7.1] — 2026-06-30
+
+### Live context via a file-ownership split (`@`-import)
+
+aaid keeps live project context (active sprint, in-flight stories, gate results) in the framework-owned **`.aaid/context.md`**, and your **`CLAUDE.md`** pulls it in with a single `@.aaid/context.md` import line. Two clean ownership zones: aaid owns the context file and rewrites it on every state change; you own `CLAUDE.md` and aaid never modifies your content. Claude Code loads fresh context every session with no re-analysis.
+
+- `.aaid/context.md` is shareable (only `.aaid/state.json` is gitignored) and regenerates from state, so it's safe on a fresh clone.
+- `@`-import is a Claude Code convention; other agents (e.g. Copilot) can reference `.aaid/context.md` directly — the file exists for them regardless.
+- `aaid status` (or any state-mutating command) keeps `.aaid/context.md` current and ensures the import lines are present in `CLAUDE.md`.
+
+### Cross-session memory (`.aaid/memory.md`)
+
+Agents and developers can now record durable knowledge that persists across sessions — the experiential complement to `state.json` (which holds current state). `.aaid/memory.md` is an agent-written log with sections for **Decisions**, **Gotchas & Bugs**, **Patterns & Conventions**, **Domain**, and **Notes**.
+
+- aaid seeds the file once and **never overwrites it** — entries are only appended.
+- It is imported into every Claude Code session via `@.aaid/memory.md` (added alongside the context import), so a lesson learned today is available automatically next time.
+- **`aaid remember "<note>" -t <decision|gotcha|pattern|domain|note>`** appends a dated entry to the right section; **`aaid memory`** prints the file.
+- **`/aaid-remember`** is the chat equivalent — it classifies the note and appends it.
+
+### Adversarial review — `aaid review` / `/aaid-review`
+
+A unified review command that fills the `review.md` slot the artifact layout reserves. It dispatches on its target:
+
+- **A planning artifact** (`prd` · `brd` · `architecture` · `backlog` · `srs` · `gtm` · `requirements`) → an adversarial pass for consistency, completeness, ambiguity, feasibility, and testability, with **severity-tagged findings** (CRITICAL / HIGH / MEDIUM / LOW) and a verdict (READY / READY_WITH_FIXES / NOT_READY), written to `planning/<target>/review.md`.
+- **Code** (a file, directory, or STORY-ID) → a PR-style code review (BLOCKER / MAJOR / MINOR / NIT + verdict), written to the story's `review.md` or `reviews/<date>-code-review.md`.
+- **No target** → it asks what to review and dispatches on your answer.
+
+Available as the `aaid review <target>` CLI and the `/aaid-review` chat command. The dedicated `/aaid-review-code` remains for code-only review. Review is recommended (not forced) at the natural points — after architecture, PRD, and backlog generation — via the "What's next" suggestions on both surfaces.
+
+---
+
 ## [0.7.0] — 2026-06-30
 
-### Changed — artifact directory restructure (BREAKING for on-disk layout)
+### Co-located, versioned artifact layout
 
-The `aaid_artifacts/` tree is reorganised into **co-located, versioned deliverable folders**. `.aaid/state.json` remains the machine source of truth; the artifact tree is its human-readable projection.
-
-**New layout:**
+`aaid_artifacts/` is organised as co-located deliverable folders with built-in version history. `.aaid/state.json` is the machine source of truth; the artifact tree is its human-readable projection.
 
 ```
 aaid_artifacts/
-├── project-context.md              # static rules spine (optional, agent-read)
+├── project-context.md              # static rules spine (stack, patterns, conventions)
 ├── sprint-status.yaml
 ├── planning/
 │   ├── prd/{ prd.md, review.md, versions/vNNN-YYYY-MM-DD/ }
 │   ├── brd/ · requirements/ · backlog/ · gtm/ · …   (folder per deliverable)
 │   └── architecture/
 │       ├── architecture.md
-│       ├── arch-views.md           # AAID diagram set: System Map / Module Map /
-│       │                           #   Data Flow / Dependency Graph (Mermaid)
+│       ├── arch-views.md           # System Map / Module Map / Data Flow /
+│       │                           #   Dependency Graph (Mermaid)
 │       ├── archdeck.html           # optional presentable slide deck
-│       ├── adrs/                   # moved here from planning/adrs/
+│       ├── adrs/
 │       └── components/
 ├── implementation/
 │   └── {STORY-ID}/{ story.md, impl-notes.md, review.md, versions/ }
@@ -38,19 +143,15 @@ aaid_artifacts/
 ├── docs/ · templates/ · exports/
 ```
 
-**Key changes:**
-- **Co-located deliverables** — each planning artifact lives in its own folder alongside its `review.md` and version history. Portable, reviewable as a unit.
-- **Git-free versioning** — regenerating an artifact snapshots the prior copy into `versions/vNNN-YYYY-MM-DD/` before overwriting. The current file always stays at the known root path (`planning/prd/prd.md`), so "where is the current X" is never ambiguous. Works without git for non-git users.
-- **Per-story folders** — `implementation/{STORY-ID}/` replaces both the dead `tracking/stories/` and the dated `implementation/{date}/stories/` buckets. `story.md` (live mirror, maintained by `status-writer`) + `impl-notes.md` (dev agent output) + `review.md` co-locate.
-- **ADRs** moved under `planning/architecture/adrs/`.
-- **`arch-views.md`** — AAID's own four-view diagram set (System Map, Module Map, Data Flow, Dependency Graph), distinct from BMAD's C4 file. **`deck.html` → `archdeck.html`.**
-- **Append logs** (`daily-*`, `changelog`, `deferred`) consolidated under `logs/`; ad-hoc chat review/debug outputs go to `reviews/`.
-
-**Workspace mode unchanged:** workspace-level planning lives at the root `aaid_artifacts/`; app-level architecture, implementation, and docs live inside each app directory (resolved via cwd, as today). The new folder layout applies identically at both levels.
+- **Co-located deliverables** — each planning artifact and each story lives in its own folder alongside its `review.md` and version history. Portable, reviewable as a unit.
+- **Git-free versioning** — regenerating an artifact snapshots the prior copy into `versions/vNNN-YYYY-MM-DD/` before overwriting. The current file always stays at the known root path (`planning/prd/prd.md`), so "where is the current X" is never ambiguous — and history is preserved without relying on git.
+- **Per-story folders** — `implementation/{STORY-ID}/` holds `story.md` (live record), `impl-notes.md` (dev agent output), and `review.md`.
+- **Architecture deliverable** — `architecture.md` + `arch-views.md` (the four AAID diagram views) + optional `archdeck.html`; ADRs under `planning/architecture/adrs/`.
+- **Workspace mode** — product-wide planning lives at the workspace root; app-specific architecture, implementation, and docs live inside each app directory. The same layout applies at both levels.
 
 ### Added
 
-- **`aaid restructure`** — one-time migrator from the legacy flat layout to the v0.7.0 layout. Moves flat planning files into folders, relocates `planning/adrs/` → `planning/architecture/adrs/`, and converts `implementation-artifacts/{id}-{slug}.md` → `implementation/{STORY-ID}/story.md`. Non-destructive; leaves legacy dated folders in place. Supports `--dry-run`.
+- **`aaid restructure`** — syncs a project's `aaid_artifacts/` layout with the installed aaidlc version. Run it after upgrading aaidlc to pick up any layout refinements; on an already-current project it is a no-op. Non-destructive; supports `--dry-run`.
 
 ---
 

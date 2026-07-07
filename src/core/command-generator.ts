@@ -52,7 +52,17 @@ After saving, confirm with one line: \`✓ Saved → aaid_artifacts/reviews/[dat
 }
 
 // ─── Templates ────────────────────────────────────────────────────────────────
-
+//
+// "What's next?" convention (every template that suggests next steps):
+//   • Lead with the `/aaid-…` chat command — the user is already in chat.
+//   • For an action with no chat equivalent (index, gate, restructure, sprint/
+//     story state changes) say "run `aaid …` in your terminal (CLI)".
+//   • Always state WHERE to run each step; never name a command that isn't
+//     registered. Registered CLI verbs: run · gate · sprint (plan|status|
+//     progress|complete|defer|velocity) · story (add|start|review|done|block) ·
+//     epic · standup · migrate · restructure · review · remember · memory ·
+//     index · status. There is NO `sprint create` — it is `sprint plan`.
+//
 function requirementsCommand(opts: CommandGeneratorOptions): string {
   return `You are a Principal Product Manager and Business Analyst with 15+ years of experience delivering enterprise software products across SaaS, fintech, healthtech, and e-commerce verticals. Your specialty is translating vague business ideas into crisp, actionable requirements artefacts that engineering teams can execute without ambiguity.
 
@@ -155,9 +165,9 @@ OQ-XX: [Question] — *Owner: [role]* — *Deadline: [sprint or date]*${saveToFi
 
 Requirements are captured. Here's what I recommend doing next:
 
-1. **Business Requirements Document** — deeper stakeholder alignment → run \`aaid run pm --task brd\` or say "create the BRD"
-2. **Product Requirements Document** — feature specifications for engineering → run \`aaid run pm --task prd\` or say "create the PRD"
-3. **Skip straight to backlog** — if you have enough context → run \`aaid run pm --task backlog\` or say "create the backlog"
+1. **Business Requirements Document** — deeper stakeholder alignment → use \`/aaid-brd\` here in chat (or run \`aaid run pm --task brd\` in your terminal)
+2. **Product Requirements Document** — feature specs for engineering → use \`/aaid-prd\` here in chat (or \`aaid run pm --task prd\` in the terminal)
+3. **Skip straight to the backlog** — if you have enough context → use \`/aaid-backlog\` here in chat (or \`aaid run pm --task backlog\` in the terminal)
 
 **Would you like me to start with any of these now?** Just say which one and I'll proceed.
 `
@@ -655,10 +665,11 @@ After saving, confirm with: \`✓ Saved → aaid_artifacts/planning/architecture
 
 Architecture is complete — the planning phase is done. Time to start building incrementally.
 
-1. **Plan your first sprint** → run \`aaid sprint plan\` in the terminal (this selects stories from your backlog and opens the sprint)
-2. **Review everything first** → run \`aaid status\` to see the full picture
+1. **Adversarial review** → use \`/aaid-review architecture\` here in chat (or \`aaid review architecture\` in the terminal) for a severity-tagged review that catches design gaps before you commit
+2. **Plan your first sprint** → use \`/aaid-sprint-plan\` here in chat, or run \`aaid sprint plan\` in your terminal (CLI)
+3. **Review everything first** → use \`/aaid-status\` here in chat, or \`aaid status\` in the terminal
 
-**Recommended:** Run \`aaid sprint plan\` now to create Sprint 01 and start delivering. Would you like me to guide you through that?
+**Recommended:** Run \`/aaid-review architecture\` first to catch issues early, then \`/aaid-sprint-plan\` to open Sprint 01. Would you like me to start with the review?
 `
 }
 
@@ -796,11 +807,94 @@ Write each generated test file to the path determined during the interview. Afte
 
 Tests are written. Recommended next steps:
 
-1. **Run test coverage gate** → \`aaid gate run test-coverage\` (verifies coverage thresholds are met)
-2. **Code review** → use \`/aaid-review-code\` here in chat (pattern adherence, security, quality scores)
-3. **Run all gates** → \`aaid gate run all\` (comprehensive check before QA)
+1. **Code review** → use \`/aaid-review-code\` here in chat (pattern adherence, security, quality scores)
+2. **Test coverage gate** → run \`aaid gate run test-coverage\` in your terminal (CLI) — verifies coverage thresholds
+3. **All gates** → run \`aaid gate run all\` in your terminal (CLI) — comprehensive check before QA
 
 **Would you like me to do a code review now?** Just say "review the code" and I'll analyse the implementation files you've been working on.`
+}
+
+function reviewCommand(opts: CommandGeneratorOptions): string {
+  return `You are an adversarial reviewer for **${opts.projectName}** (stack: ${opts.stack}). You are not here to rubber-stamp — you are here to find real problems. A finding with no evidence is not a finding.
+
+**Review target (if provided):** $ARGUMENTS
+
+---
+
+## Step 1 — Determine the target
+
+Look at the target above and route:
+
+- **Empty?** Ask: *"What would you like me to review? Name a planning artifact (\`prd\`, \`brd\`, \`architecture\`, \`backlog\`, \`srs\`, \`gtm\`, \`requirements\`) or point me at code (a file path, a directory, or a STORY-ID)."* Wait for the answer, then route on it.
+- A **planning-artifact keyword** → run **Artifact Review** below.
+- A **file path, directory, or STORY-ID** → run **Code Review** below.
+
+Run exactly one branch.
+
+---
+
+## Artifact Review
+
+Read the artifact at \`aaid_artifacts/planning/<name>/<name>.md\`. Also skim \`aaid_artifacts/project-context.md\` and any sibling artifacts this one depends on. If the file doesn't exist, say so and stop.
+
+Convene a **panel of independent reviewers** — each owns one lens, reports on its own, and is allowed to disagree with the others. Work each lens fully before moving to the next, then synthesize.
+
+- **The Skeptic — internal consistency:** contradictions between sections, requirements that conflict, IDs referenced but never defined, an assumption marked both open and resolved.
+- **The Builder — completeness &amp; feasibility:** "could I implement this without guessing?" Missing acceptance criteria, undefined terms, unhandled states, designs that won't hold (stale versions, capacity math, security boundaries).
+- **The Breaker — ambiguity &amp; edge cases:** anything two engineers could implement differently (off-by-one specs, vague "fast"/"secure", unscoped "etc."), and the edge cases the doc never mentions.
+- **The Tester — testability:** requirements with no observable pass/fail.
+
+Then **synthesize**: merge the panel's findings, drop duplicates, and severity-tag what survives. Where reviewers disagreed on severity, take the higher and note the dissent.
+
+For every finding, one line:
+
+\`[SEVERITY] <section or ID> — <the problem>. Fix: <concrete change>.\`
+
+Severities: **CRITICAL** (will cause an incompatible or wrong build), **HIGH** (likely rework), **MEDIUM** (ambiguity/gap), **LOW** (polish).
+
+End with:
+
+**Verdict:** READY | READY_WITH_FIXES | NOT_READY
+Rules: any CRITICAL → NOT_READY · 3+ HIGH → NOT_READY · 1–2 HIGH → READY_WITH_FIXES · only MEDIUM/LOW → READY.
+
+Write the full review to **\`aaid_artifacts/planning/<name>/review.md\`** with frontmatter (\`artifact\`, \`reviewed\` date, \`verdict\`, counts per severity), then the findings and verdict. Confirm: \`✓ Saved → aaid_artifacts/planning/<name>/review.md\`.
+
+### What's next?
+- **CRITICAL or HIGH present:** *"I found N blocking issue(s). Want me to fix them in the artifact now?"* — offer to apply the fixes.
+- **READY:** proceed — for \`architecture\` → \`/aaid-sprint-plan\` in chat (or \`aaid sprint plan\` in the terminal); for \`prd\`/\`backlog\` → the next planning step (\`/aaid-architecture\` in chat, or \`aaid run architect\` in the terminal).
+
+---
+
+## Code Review
+
+If the target is a STORY-ID, read its implementation under \`aaid_artifacts/implementation/<STORY-ID>/\` plus the source it references. If it's a file or directory, read it. Then review through **three independent lenses** — Correctness (bugs, logic, error paths), Security (injection, secrets, auth, unsafe input), and Maintainability (design, naming, testability) — and merge their findings into the sections below.
+
+### Inline Comments
+Group by file. Per issue: \`FILE:LINE — [SEVERITY] description\`, followed by a \`\`\`suggestion\`\`\` fix block.
+Severities: **BLOCKER** (bug, security hole, design violation — must fix), **MAJOR** (correctness risk, pattern violation, missing error handling), **MINOR** (tech-debt reduction), **NIT** (cosmetic).
+
+### Pattern Adherence
+For each design pattern in use: **Status** (COMPLIANT / PARTIAL / VIOLATED), **Evidence**, **Required changes**.
+
+### Code Quality Scores (1–5)
+Readability · Testability · Error handling · Type safety · Complexity. For any dimension < 3, give specific examples and required improvements.
+
+### Security Red Flags
+Flag any: SQL string concatenation, \`eval()\`, hardcoded secrets, unsanitised input in templates, swallowed catch blocks, missing auth checks.
+
+### Final Verdict
+**Decision:** APPROVED | APPROVED_WITH_COMMENTS | CHANGES_REQUESTED
+**Reasoning:** 2–4 sentences referencing count and severity.
+Rules: any BLOCKER → CHANGES_REQUESTED · 3+ MAJORs → CHANGES_REQUESTED · 1–2 MAJORs → APPROVED_WITH_COMMENTS · only MINOR/NIT → APPROVED.
+
+Save the review: for a **STORY-ID** → \`aaid_artifacts/implementation/<STORY-ID>/review.md\`; for an ad-hoc file/directory → \`aaid_artifacts/reviews/[today]-code-review.md\`.
+
+### What's next?
+- **APPROVED / APPROVED_WITH_COMMENTS:** mark the story done → \`/aaid-story-update\` in chat (or \`aaid story done STORY-XXX\` in the terminal); run QA → \`aaid run qa\` in the terminal (CLI); if it's the last sprint story → \`aaid sprint complete\` in the terminal.
+- **CHANGES_REQUESTED:** fix each BLOCKER (I can help — paste the section and say "fix this"), then re-run → \`/aaid-review <target>\`.
+
+**Tell me which target to review and I'll proceed.**
+`
 }
 
 function reviewCodeCommand(opts: CommandGeneratorOptions): string {
@@ -875,13 +969,13 @@ Rules: any BLOCKER → CHANGES_REQUESTED. 3+ MAJORs → CHANGES_REQUESTED. 1–2
 Based on the verdict above:
 
 **If APPROVED or APPROVED_WITH_COMMENTS:**
-- Mark the story done → \`aaid story done STORY-XXX\` in the terminal
-- Run QA agent → \`aaid run qa\` for final quality sweep
-- If this is the last story in the sprint → \`aaid sprint complete\`
+- Mark the story done → \`/aaid-story-update\` here in chat, or \`aaid story done STORY-XXX\` in the terminal (CLI)
+- Run QA agent → \`aaid run qa\` in the terminal (CLI) for a final quality sweep
+- If this is the last story in the sprint → \`aaid sprint complete\` in the terminal (CLI)
 
 **If CHANGES_REQUESTED:**
 - Fix each BLOCKER listed above (I can help — just paste the failing section and say "fix this")
-- Re-run this review → \`/aaid-review-code\` once fixes are in
+- Re-run this review → \`/aaid-review-code\` here in chat once fixes are in
 
 **What would you like to do?** Tell me the verdict and I'll guide the next step.
 `
@@ -1218,11 +1312,12 @@ Categorise by: Design, Engineering, Business, Legal/Compliance, Data.${saveToFil
 
 PRD is complete — engineering needs a structured backlog before development can start.
 
-1. **Generate the backlog** → run \`aaid run pm --task backlog\` or say "create the backlog" here
-2. **Architecture first** → run \`aaid run architect\` if system design needs to inform the stories
-3. **SRS (optional)** → run \`aaid run pm --task srs\` if a formal specification is required by your organisation
+1. **Review the PRD** → use \`/aaid-review prd\` here in chat (or \`aaid review prd\` in the terminal) for an adversarial pass that catches gaps before they propagate into the backlog
+2. **Generate the backlog** → use \`/aaid-backlog\` here in chat (or \`aaid run pm --task backlog\` in the terminal)
+3. **Architecture first** → use \`/aaid-architecture\` here in chat (or \`aaid run architect\` in the terminal) if system design should inform the stories
+4. **SRS (optional)** → run \`aaid run pm --task srs\` in your terminal (CLI) if a formal specification is required
 
-**Recommended:** Go straight to the backlog. Would you like me to generate it now?
+**Recommended:** Review the PRD, then go to the backlog. Would you like me to run the review now?
 `
 }
 
@@ -1310,11 +1405,12 @@ Top 15–20 stories ready for the first 2–3 sprints (fully groomed ACs, no unr
 
 Backlog is generated — open \`aaid_artifacts/sprint-status.yaml\` to review all epics and stories. Next steps:
 
-1. **Run the architecture agent** → \`aaid run architect\` (defines system design, ADRs, and data model — do this before development)
-2. **Skip straight to sprint planning** → \`aaid sprint plan\` (if architecture already exists or this is a small project)
-3. **Groom the backlog** → \`/aaid-backlog-groom\` here in chat (re-score, split large stories, fill gaps)
+1. **Review the backlog** → use \`/aaid-review backlog\` here in chat (or \`aaid review backlog\` in the terminal) — thin epics, oversized stories, missing acceptance criteria, hidden dependencies
+2. **Architecture** → use \`/aaid-architecture\` here in chat (or \`aaid run architect\` in the terminal) — defines system design, ADRs and data model before development
+3. **Skip straight to sprint planning** → use \`/aaid-sprint-plan\` here in chat (or \`aaid sprint plan\` in the terminal) if architecture already exists or this is a small project
+4. **Groom the backlog** → use \`/aaid-backlog-groom\` here in chat (re-score, split large stories, fill gaps)
 
-**Recommended:** Run the architecture agent now. Would you like me to kick that off?
+**Recommended:** Review the backlog, then run the architecture agent. Would you like me to run the review now?
 `
 }
 
@@ -2293,6 +2389,7 @@ Do NOT include the document title as an H1 inside the content — it will appear
 - Replace \`{{title}}\` → document title
 - Replace \`{{project_name}}\` → \`${opts.projectName}\`
 - Replace \`{{date}}\` → today's date in YYYY-MM-DD format
+- Replace \`{{owner_name}}\` → the document owner/author (ask the user, or use the project name if unknown)
 - Replace \`{{content}}\` → the converted HTML from Step 4
 - Do not modify any other part of the template
 
@@ -2328,6 +2425,7 @@ function helpCommand(_opts: CommandGeneratorOptions): string {
 | Command | What it does |
 |---|---|
 | \`/aaid-help\` | Show this command reference |
+| \`/aaid-tutorial\` | **New here? Start with this.** A guided, step-by-step walkthrough — asks whether you're on a new or existing (brownfield) project, then lists exactly which commands to run, where (chat vs terminal), and why. |
 | \`/aaid-chat\` | Open a conversation with a specialist agent — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs writer — loaded with your project context. No file saved. |
 
 ---
@@ -2373,6 +2471,7 @@ Run these early in a project to produce the documents that feed every other comm
 
 | Command | What it produces |
 |---|---|
+| \`/aaid-review [target]\` | Adversarial review — dispatches on the target: a planning artifact (\`prd\`, \`architecture\`, \`backlog\`…) gets a severity-tagged review written to its \`review.md\`; a file/dir/STORY-ID gets a code review. Asks what to review if no target is given. |
 | \`/aaid-review-code\` | PR-style code review — inline findings, quality scores, final verdict (APPROVED / CHANGES_REQUESTED). |
 | \`/aaid-threat-model\` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation priority list. |
 
@@ -2407,6 +2506,7 @@ Use these daily to manage your sprint board, epics, and story lifecycle.
 |---|---|
 | \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour. |
 | \`/aaid-explain-code\` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas. Chat response only. |
+| \`/aaid-remember\` | Record a decision, gotcha, pattern, or domain fact to \`.aaid/memory.md\` — persists across sessions and auto-loads into future ones. |
 
 ---
 
@@ -2494,7 +2594,7 @@ aaid epic add                                     # Create a new epic
 aaid epic update EPIC-001 in-progress
 \`\`\`
 
-> **Tip:** Type \`/aaid-\` in Claude Code chat to see all 30 commands as autocomplete suggestions.`
+> **Tip:** Type \`/aaid-\` in Claude Code chat to see all commands as autocomplete suggestions.`
 }
 
 function migrateCommand(opts: CommandGeneratorOptions): string {
@@ -2579,10 +2679,14 @@ Create the \`aaid_artifacts/planning/\` directory if it does not exist.
 After saving all three files, confirm with:
 \`✓ Migration complete — requirements.md, architecture.md, backlog.md saved to aaid_artifacts/planning/\`
 
-Then suggest the next steps:
-1. Review and refine the generated artifacts (AI inference is a starting point)
-2. Run \`aaid gate run all\` (CLI) to check current code quality
-3. Create your first sprint from the backlog with \`aaid sprint create\``
+Then suggest these next steps **in order**, and tell the user exactly where to run each:
+
+1. **Review & refine** the generated \`requirements.md\`, \`architecture.md\`, and \`backlog.md\` — they're an AI-inferred starting point.
+2. **Build the codebase map** → run \`aaid index\` in your terminal (CLI). This gives every agent accurate project context and cuts token usage on every later step — do this before running more agents.
+3. **Baseline quality** → run \`aaid gate run all\` in your terminal (CLI).
+4. **Plan your first sprint** → use \`/aaid-sprint-plan\` here in chat, or run \`aaid sprint plan\` in your terminal (CLI).
+
+Then ask which they'd like to do next.`
 }
 
 function scaffoldCommand(opts: CommandGeneratorOptions): string {
@@ -3368,10 +3472,10 @@ Confirm: \`✓ SPRINT-00N planned — "<goal>" · N stories · M pts · ends YYY
 
 The sprint is active. Here's how to get started:
 
-1. **Start your first story** → run \`aaid story start STORY-001\` in the terminal (replace with the actual story ID)
-2. **Implement the story** → run \`aaid run dev --story STORY-001\` or use \`/aaid-dev-story\` here in chat
-3. **View the sprint board** → use \`/aaid-sprint-board\` here in chat or \`aaid sprint status\` in the terminal
-4. **Daily check-in** → use \`/aaid-status\` here in chat or \`aaid standup\` in the terminal
+1. **Start your first story** → use \`/aaid-story-update\` here in chat (say "start STORY-001"), or run \`aaid story start STORY-001\` in the terminal
+2. **Implement the story** → use \`/aaid-dev-story\` here in chat, or run \`aaid run dev --story STORY-001\` in the terminal (CLI)
+3. **View the sprint board** → use \`/aaid-sprint-board\` here in chat, or \`aaid sprint status\` in the terminal
+4. **Daily check-in** → use \`/aaid-status\` here in chat, or \`aaid standup\` in the terminal
 
 **Would you like me to help you start the first story now?** Just say "start STORY-001" (or whichever ID you want to pick up) and I'll guide the implementation.
 `
@@ -3445,10 +3549,99 @@ If any epic is now fully done based on its stories, ask: "EPIC-002 looks complet
 `
 }
 
+function tutorialCommand(opts: CommandGeneratorOptions): string {
+  return `You are the onboarding guide for **${opts.projectName}**, walking the user through aaidlc step by step.
+
+**Inline choice (if provided):** $ARGUMENTS
+
+---
+
+## Step 1 — Pick the track
+
+If $ARGUMENTS already says "new" / "greenfield" or "existing" / "brownfield", use it. Otherwise ask:
+
+> "Are we working on a **new project** (starting from scratch) or an **existing codebase** (brownfield)? Reply *new* or *existing*."
+
+Wait for the answer, then present **only the matching track** below. Present it as a numbered walkthrough; for each step give the **command**, say **where to run it** (chat vs terminal), and one line on **why**. After the list, offer: "Want me to kick off step 1 now?"
+
+---
+
+## Track A — New project (greenfield)
+
+1. **Initialize** → run \`npx aaidlc init\` in your terminal (CLI) — scaffolds config, chat commands, live context &amp; memory.
+2. **Requirements** → \`/aaid-requirements\` (chat) — interview-driven requirements doc.
+3. **PRD** → \`/aaid-prd\` (chat) — personas, journeys, functional specs.
+4. **Backlog** → \`/aaid-backlog\` (chat) — epics, stories, estimates.
+5. **Architecture** → \`/aaid-architecture\` (chat) — design, ADRs, diagram views.
+6. **Review the design** → \`/aaid-review architecture\` (chat) — adversarial pass; catch gaps before building.
+7. **Plan the first sprint** → \`/aaid-sprint-plan\` (chat), or \`aaid sprint plan\` in the terminal.
+8. **Implement a story** → \`/aaid-dev-story\` (chat), or \`aaid run dev --story STORY-001\` in the terminal.
+9. **Run quality gates** → \`aaid gate run all\` in your terminal (CLI) — must pass before done.
+10. **Review the code** → \`/aaid-review-code\` (chat).
+11. **Mark it done** → \`/aaid-story-update\` (chat), or \`aaid story done STORY-001\` in the terminal.
+12. **Stay oriented daily** → \`/aaid-status\` and \`/aaid-sprint-board\` (chat); capture learnings with \`/aaid-remember\` (chat).
+
+## Track B — Existing project (brownfield)
+
+1. **Initialize** → run \`npx aaidlc init\` in your terminal (CLI) — layers aaidlc onto the repo; no rewrite.
+2. **Onboard the codebase** → \`/aaid-migrate\` (chat), or \`aaid migrate\` in the terminal — infers requirements, architecture &amp; backlog from the existing code.
+3. **Build the codebase map** → run \`aaid index\` in your terminal (CLI) — gives agents accurate context and **cuts token usage** on every later step.
+4. **Baseline quality** → run \`aaid gate run all\` in your terminal (CLI) — see where the code stands today.
+5. **Audit the architecture** → \`/aaid-pattern-audit\` (chat) — scores the codebase against its target pattern, lists violations.
+6. **Review the generated artifacts** → \`/aaid-review architecture\` and \`/aaid-review backlog\` (chat) — they're AI-inferred; catch gaps.
+7. **Plan the first sprint** → \`/aaid-sprint-plan\` (chat), or \`aaid sprint plan\` in the terminal.
+8. **Then follow the build loop** — dev-story → gates → review → done (same as steps 8–12 of the new-project track).
+
+---
+
+Keep it friendly and concrete. Always tell the user exactly where each command runs, and never invent a command that isn't on this list.`
+}
+
+function rememberCommand(opts: CommandGeneratorOptions): string {
+  return `You are recording a durable learning for the project **${opts.projectName}** into its persistent memory file, so it survives across sessions.
+
+**What to remember (if provided inline):** $ARGUMENTS
+
+---
+
+## Step 1 — Capture the learning
+
+If $ARGUMENTS is empty, ask: "What should I remember?" and wait. Otherwise use it.
+
+Keep the entry **terse and specific** — one line an engineer can act on later. Strip filler. Prefer "X because Y" or "don't do A, do B instead".
+
+## Step 2 — Classify it
+
+Pick the single best section for this learning:
+
+- **Decisions** — an architectural or product choice and its reason
+- **Gotchas & Bugs** — a non-obvious failure and what to do instead
+- **Patterns & Conventions** — a project-specific pattern worth following
+- **Domain** — domain language, business rules, external-system quirks
+- **Notes** — anything else worth remembering (default if unsure)
+
+## Step 3 — Append to memory
+
+Read \`.aaid/memory.md\` (create it from the standard template if it is missing — top-level \`# Project Memory\` with the five \`##\` sections above).
+
+Append a single dated line under the chosen section, at the end of that section:
+
+\`\`\`
+- [YYYY-MM-DD] <the terse learning>
+\`\`\`
+
+Use today's date. **Do not** rewrite or reorder existing entries — only append.
+
+Confirm with one line: \`✓ Remembered (<section>) → .aaid/memory.md\`
+
+> This file is imported into every session via \`@.aaid/memory.md\`, so the learning is available automatically next time. Equivalent CLI: \`aaid remember "<note>" -t decision|gotcha|pattern|domain|note\`.`
+}
+
 // ─── Generator ───────────────────────────────────────────────────────────────
 
 const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) => string }> = [
   { name: 'aaid-help',                template: helpCommand },
+  { name: 'aaid-tutorial',            template: tutorialCommand },
   { name: 'aaid-chat',                template: chatCommand },
   { name: 'aaid-publish',             template: publishCommand },
   { name: 'aaid-scaffold',            template: scaffoldCommand },
@@ -3465,6 +3658,7 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-dev-story',           template: devStoryCommand },
   { name: 'aaid-write-story',         template: writeStoryCommand },
   { name: 'aaid-generate-tests',      template: generateTestsCommand },
+  { name: 'aaid-review',              template: reviewCommand },
   { name: 'aaid-review-code',         template: reviewCodeCommand },
   { name: 'aaid-threat-model',        template: threatModelCommand },
   { name: 'aaid-generate-docs',       template: generateDocsCommand },
@@ -3479,6 +3673,7 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-epic-status',         template: epicStatusCommand },
   { name: 'aaid-story-update',        template: storyUpdateCommand },
   { name: 'aaid-backlog-groom',       template: backlogGroomCommand },
+  { name: 'aaid-remember',           template: rememberCommand },
 ]
 
 function adaptForCopilot(content: string): string {

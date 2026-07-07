@@ -17,6 +17,19 @@ interface HintConfig {
 }
 
 // ---------------------------------------------------------------------------
+// Suggestion convention (applies to CLI hints here AND chat templates)
+// ---------------------------------------------------------------------------
+// Every suggested next step must say WHERE to run it, and must never name a
+// command that isn't registered.
+//   • CLI hints (this file) lead with the `aaid …` form because the user is in
+//     the terminal, and pair the `/aaid-…` chat alternative when one exists —
+//     labelled `(CLI)` / `(chat)`.
+//   • Chat templates lead with the `/aaid-…` command and mark CLI-only steps
+//     "(CLI, in terminal)".
+// Actions with no chat equivalent (index, gate, restructure) are CLI-only by
+// design (mechanical, not AI) — always shown with an explicit terminal note.
+
+// ---------------------------------------------------------------------------
 // Hint definitions — keyed by workflow context
 // ---------------------------------------------------------------------------
 
@@ -46,8 +59,9 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
   'pm-prd': () => ({
     heading: 'PRD generated',
     hints: [
+      { label: 'Review PRD (CLI)',  cmd: 'aaid review prd' },
+      { label: 'Review PRD (chat)', cmd: '/aaid-review prd',       note: 'adversarial pass before backlog' },
       { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
-      { label: 'Backlog (chat)',    cmd: '/aaid-backlog',          note: 'Claude Code / Copilot' },
       { label: 'SRS (CLI)',         cmd: 'aaid run pm --task srs', note: 'if formal spec needed' },
     ],
   }),
@@ -63,6 +77,7 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
   'pm-backlog': () => ({
     heading: 'backlog generated — all stories in sprint-status.yaml',
     hints: [
+      { label: 'Review backlog',    cmd: 'aaid review backlog',   note: 'or /aaid-review backlog in chat' },
       { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
       { label: 'Architecture (chat)',cmd: '/aaid-architecture',   note: 'Claude Code / Copilot' },
     ],
@@ -87,14 +102,26 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
     ],
   }),
 
+  'migrate': () => ({
+    heading: 'artifacts generated — prime context, then plan',
+    hints: [
+      { label: 'Build codebase map', cmd: 'aaid index',        note: 'CLI — sets agent context + cuts token usage' },
+      { label: 'Baseline quality',   cmd: 'aaid gate run all', note: 'CLI' },
+      { label: 'Plan sprint (chat)', cmd: '/aaid-sprint-plan', note: 'Claude Code / Copilot' },
+      { label: 'Plan sprint (CLI)',  cmd: 'aaid sprint plan' },
+    ],
+    tip: 'Review the generated requirements / architecture / backlog first — they are an AI-inferred starting point',
+  }),
+
   'architect': () => ({
     heading: 'architecture complete — planning phase done',
     hints: [
+      { label: 'Review arch (CLI)', cmd: 'aaid review architecture' },
+      { label: 'Review arch (chat)',cmd: '/aaid-review architecture', note: 'catch design gaps first' },
       { label: 'Plan Sprint 01',    cmd: 'aaid sprint plan' },
-      { label: 'Sprint board (chat)',cmd: '/aaid-sprint-board',   note: 'Claude Code / Copilot' },
       { label: 'Review status',     cmd: 'aaid status' },
     ],
-    tip: 'Run `aaid sprint plan` to select stories and start incremental delivery',
+    tip: 'Run `aaid review architecture` to catch design issues, then `aaid sprint plan`',
   }),
 
   // ── Sprint & story lifecycle ───────────────────────────────────────────────

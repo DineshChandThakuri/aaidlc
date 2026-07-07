@@ -5,6 +5,7 @@ import fs from 'fs-extra'
 import { loadConfig } from '../../core/config-loader.js'
 import { createAIClient } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
+import { printWorkflowHint } from '../../core/next-steps.js'
 import type { AaidConfig, LanguageType } from '../../types/config.types.js'
 import { stackLabel } from '../../types/config.types.js'
 
@@ -249,11 +250,7 @@ export function registerMigrateCommand(program: Command): void {
         for (const key of requestedKeys) {
           process.stdout.write(`  • ${outputPaths[key]}\n`)
         }
-        process.stdout.write('\nNext steps:\n')
-        process.stdout.write('  1. Review and edit the generated artifacts — AI inference is a starting point\n')
-        process.stdout.write('  2. Run `aaid status` to see your project health\n')
-        process.stdout.write('  3. Run `aaid gate run all` to check code quality\n')
-        process.stdout.write('  4. Start a sprint with `aaid sprint create`\n\n')
+        printWorkflowHint('migrate')
       } catch (err: unknown) {
         spinner.fail('Migration failed')
         logger.error(err instanceof Error ? err.message : String(err))

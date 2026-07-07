@@ -272,15 +272,22 @@ function buildHookContent(apps?: WorkspaceApp[]): string {
     'fi',
     'export PATH="$NPM_BIN:$PATH"',
     '',
+    '# Run EVERY gate — never short-circuit, so a lint failure can never hide a',
+    '# security finding. Accumulate failures and block the commit if any failed.',
+    'FAILED=0',
     'run_gates() {',
-    '  local AAID_ARGS="$1"',
+    '  AAID_ARGS="$1"',
     '  if command -v aaid >/dev/null 2>&1; then',
     '    # shellcheck disable=SC2086',
-    '    aaid gate run code-standards --staged $AAID_ARGS && aaid gate run security-scan --staged $AAID_ARGS',
+    '    aaid gate run code-standards --staged $AAID_ARGS || FAILED=1',
+    '    # shellcheck disable=SC2086',
+    '    aaid gate run security-scan --staged $AAID_ARGS || FAILED=1',
     '  else',
     '    echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"',
     '    # shellcheck disable=SC2086',
-    '    npx --yes aaidlc gate run code-standards --staged $AAID_ARGS && npx --yes aaidlc gate run security-scan --staged $AAID_ARGS',
+    '    npx --yes aaidlc gate run code-standards --staged $AAID_ARGS || FAILED=1',
+    '    # shellcheck disable=SC2086',
+    '    npx --yes aaidlc gate run security-scan --staged $AAID_ARGS || FAILED=1',
     '  fi',
     '}',
     '',
@@ -291,6 +298,7 @@ function buildHookContent(apps?: WorkspaceApp[]): string {
     return [
       ...header,
       'run_gates ""',
+      'exit "$FAILED"',
       '',
     ].join('\n')
   }
@@ -311,11 +319,12 @@ function buildHookContent(apps?: WorkspaceApp[]): string {
   return [
     ...header,
     ...appChecks,
+    'exit "$FAILED"',
+    '',
   ].join('\n')
 }
 
-function buildPerAppHookContent(appName: string, workspaceRelPath: string): string {
-  const posixRelPath = workspaceRelPath.replace(/\\/g, '/')
+function buildPerAppHookContent(appName: string): string {
   return [
     '#!/bin/sh',
     `# aaid pre-commit hook — ${appName} (polyrepo workspace)`,
@@ -328,15 +337,24 @@ function buildPerAppHookContent(appName: string, workspaceRelPath: string): stri
     'fi',
     'export PATH="$NPM_BIN:$PATH"',
     '',
-    '# Navigate to workspace root to locate aaid.config.yaml',
-    `cd "${posixRelPath}" || exit 0`,
+    '# Run from THIS repo\'s root so staged files resolve correctly. Do NOT cd up',
+    '# to the workspace — in a polyrepo the workspace root is not a git repo, so',
+    '# git commands would fail and gates would silently pass. aaid.config.yaml is',
+    '# discovered by searching upward from here.',
+    'cd "$(git rev-parse --show-toplevel)" || exit 0',
     '',
+    '# Run EVERY gate — never short-circuit, so a lint failure can never hide a',
+    '# security finding. Block the commit if any gate failed.',
+    'FAILED=0',
     'if command -v aaid >/dev/null 2>&1; then',
-    `  aaid gate run code-standards --staged --app ${appName} && aaid gate run security-scan --staged --app ${appName}`,
+    `  aaid gate run code-standards --staged --app ${appName} || FAILED=1`,
+    `  aaid gate run security-scan --staged --app ${appName} || FAILED=1`,
     'else',
     `  echo "[aaid] aaid not found — running via npx (slower). Install globally: npm install -g aaidlc"`,
-    `  npx --yes aaidlc gate run code-standards --staged --app ${appName} && npx --yes aaidlc gate run security-scan --staged --app ${appName}`,
+    `  npx --yes aaidlc gate run code-standards --staged --app ${appName} || FAILED=1`,
+    `  npx --yes aaidlc gate run security-scan --staged --app ${appName} || FAILED=1`,
     'fi',
+    'exit "$FAILED"',
     '',
   ].join('\n')
 }
@@ -363,8 +381,7 @@ async function installPreCommitHook(projectRoot: string, apps?: WorkspaceApp[]):
       const hooksDir = path.join(appGitDir, 'hooks')
       await fs.ensureDir(hooksDir)
       const hookPath = path.join(hooksDir, 'pre-commit')
-      const relToWorkspace = path.relative(appRoot, projectRoot)
-      await fs.outputFile(hookPath, buildPerAppHookContent(app.name, relToWorkspace), { mode: 0o755 })
+      await fs.outputFile(hookPath, buildPerAppHookContent(app.name), { mode: 0o755 })
       count++
     }
     return count

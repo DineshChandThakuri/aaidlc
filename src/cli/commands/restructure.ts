@@ -5,17 +5,18 @@ import fs from 'fs-extra'
 import { logger } from '../../core/logger.js'
 
 // ---------------------------------------------------------------------------
-// Migrates an existing project from the legacy aaid_artifacts/ layout to the
-// co-located, versioned layout introduced in v0.7.0.
+// Reconciles a project's aaid_artifacts/ layout with the layout expected by the
+// installed aaidlc version. Run it after upgrading aaidlc to pick up any layout
+// refinements; on an already-current project it is a no-op.
 //
-// Legacy → New:
+// Reconciliations handled:
 //   planning/<name>.md                        → planning/<name>/<name>.md
 //   planning/adrs/                            → planning/architecture/adrs/
 //   implementation-artifacts/<id>-<slug>.md   → implementation/<STORY-ID>/story.md
 //
-// Non-destructive: copies into the new layout, then removes the old file/dir
-// only after the copy succeeds. Legacy dated implementation/<date>/ folders are
-// left untouched (historical) and only reported.
+// Non-destructive: moves into the current layout only after verifying the target
+// is free. Older dated implementation/<date>/ folders are left untouched and
+// only reported.
 // ---------------------------------------------------------------------------
 
 // Core planning deliverables that become co-located folders.
@@ -78,7 +79,7 @@ async function planMigration(root: string): Promise<MigrationStep[]> {
 export function registerRestructureCommand(program: Command): void {
   program
     .command('restructure')
-    .description('Migrate aaid_artifacts/ from the legacy flat layout to the v0.7.0 co-located, versioned layout')
+    .description('Sync aaid_artifacts/ with the installed aaidlc version layout — run after upgrading aaidlc')
     .option('--dry-run', 'Show what would change without moving anything')
     .action(async (opts: { dryRun?: boolean }) => {
       const root    = process.cwd()
@@ -89,11 +90,11 @@ export function registerRestructureCommand(program: Command): void {
         spinner.stop()
 
         if (steps.length === 0) {
-          logger.success('Nothing to migrate — already on the new layout (or no artifacts found).')
+          logger.success('Project layout already matches the installed aaidlc version — nothing to sync.')
           return
         }
 
-        process.stdout.write('\n  Planned moves:\n')
+        process.stdout.write('\n  Planned updates:\n')
         for (const s of steps) {
           const rel = (p: string) => path.relative(root, p).replace(/\\/g, '/')
           process.stdout.write(`    ${rel(s.from)}\n      → ${rel(s.to)}\n`)
@@ -101,7 +102,7 @@ export function registerRestructureCommand(program: Command): void {
         process.stdout.write('\n')
 
         if (opts.dryRun) {
-          logger.info(`Dry run — ${steps.length} move(s) planned. Re-run without --dry-run to apply.`)
+          logger.info(`Dry run — ${steps.length} update(s) planned. Re-run without --dry-run to apply.`)
           return
         }
 
@@ -123,14 +124,14 @@ export function registerRestructureCommand(program: Command): void {
           if (remaining.length === 0) await fs.remove(legacyImpl)
         }
 
-        logger.success(`Migration complete — ${moved} item(s) moved to the new layout.`)
+        logger.success(`Layout synced — ${moved} item(s) updated to match the installed version.`)
 
-        // Report legacy dated implementation buckets left in place
+        // Report any older dated implementation buckets left in place
         const implDir = path.join(root, 'aaid_artifacts', 'implementation')
         if (await fs.pathExists(implDir)) {
           const dated = (await fs.readdir(implDir)).filter(n => /^\d{4}-\d{2}-\d{2}$/.test(n))
           if (dated.length > 0) {
-            logger.info(`Left ${dated.length} legacy dated folder(s) under implementation/ untouched (historical snapshots).`)
+            logger.info(`Left ${dated.length} older dated folder(s) under implementation/ untouched (historical snapshots).`)
           }
         }
 

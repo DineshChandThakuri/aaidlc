@@ -85,6 +85,14 @@ export interface AaidConfig {
       require_integration_tests: boolean
     }
     security_scan: GateConfig & { fail_on: SeverityLevel[] }
+    /**
+     * Adversarial review of planning artifacts (prd/architecture/backlog).
+     * Optional — when absent or blocking:false, review is advisory (writes
+     * review.md but never blocks). When blocking:true, a review verdict whose
+     * severity is in block_on halts phase progression until fixed or bypassed
+     * via `aaid gate skip adversarial-review`.
+     */
+    adversarial_review?: GateConfig & { block_on: SeverityLevel[] }
   }
   gate_phases?: Partial<Record<string, Array<{ gate: GateName; blocking: boolean }>>>
   discovery?: {

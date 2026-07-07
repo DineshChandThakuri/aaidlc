@@ -12,9 +12,12 @@ Learn more on the official website: https://aaidlc.com/
 
 - **Specialized agents** for each SDLC phase (PM, Architect, Dev, QA, Security, DevOps, Docs)
 - **Full context carryover** — every agent sees all prior phase outputs automatically
+- **Persistent live context** — current sprint, active stories, and gate results are kept in `.aaid/context.md` and auto-loaded into every Claude Code session via a single `@`-import; no re-explaining your project after a restart
+- **Versioned artifacts** — every planning deliverable and story keeps a full history under `versions/`, with no git required
 - **Enforced quality gates** — runs real tools (ESLint, coverage, secret scanners) and blocks on failure
 - **Multi-LLM** — Claude, OpenAI, Gemini, or any local model via Ollama
-- **30 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
+- **Cross-session memory** — agents record decisions, gotchas, and patterns to `.aaid/memory.md`; that knowledge auto-loads into every future session
+- **34 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
 
 ---
 
@@ -100,7 +103,7 @@ Best for: automated pipelines, CI/CD, batch story processing.
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 30 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 34 slash commands appear in your Claude Code chat.
 
 ```
 /aaid-requirements → /aaid-architecture → /aaid-dev-story
@@ -116,7 +119,7 @@ Generates reusable prompt files for GitHub Copilot Chat. Run once after `aaid in
 aaid init --copilot
 ```
 
-Produces `.github/prompts/aaid-*.prompt.md` (30 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
+Produces `.github/prompts/aaid-*.prompt.md` (34 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
 
 > **Coverage note**: Content generation works fully. File auto-save requires a manual copy step — Copilot shows output in chat, you save it to disk.
 
@@ -160,6 +163,9 @@ ollama pull llama3.2
 | `aaid init --copilot` | Generate GitHub Copilot prompt files for the current project |
 | `aaid status` | Project health dashboard — artifacts, active sprint, gate results |
 | `aaid migrate` | Brownfield onboarding — scans codebase, generates requirements + architecture + backlog |
+| `aaid restructure` | Sync `aaid_artifacts/` layout with the installed aaidlc version — run after upgrading (`--dry-run` to preview) |
+| `aaid remember "<note>" -t <type>` | Record a learning to `.aaid/memory.md` (`type`: decision \| gotcha \| pattern \| domain \| note) |
+| `aaid memory` | Show accumulated project memory |
 | `aaid index` | Build codebase symbol index + dependency graph for efficient agent context |
 | `aaid index --full` | Force full rebuild of the index |
 | `aaid index --status` | Show index age, file count, and staleness |
@@ -179,7 +185,7 @@ Each agent loads all prior phase outputs automatically — no context copy-pasti
 | `aaid run pm --task prd` | PM | Product Requirements Document |
 | `aaid run pm --task backlog` | PM | Full backlog with epics, stories, points |
 | `aaid run pm --task gtm` | PM | Go-to-market strategy |
-| `aaid run architect` | Architect | Architecture doc, ADRs, data model |
+| `aaid run architect` | Architect | Architecture doc, ADRs, diagram views (System Map · Module Map · Data Flow · Dependency Graph), data model |
 | `aaid run dev --story STORY-001` | Dev | Source file + test file + implementation record |
 | `aaid run qa` | QA | Test suite validation |
 | `aaid run security` | Security | Threat model + vulnerability audit |
@@ -205,6 +211,8 @@ Gates run real tools against real code and block on failure.
 | `aaid gate skip <name> -r "reason"` | Bypass with permanent audit trail |
 | `aaid gate skip <name> -r "reason" -e 2026-08-01` | Time-limited bypass |
 | `aaid gate list-bypasses` | Show all active and expired bypasses |
+
+> **Adversarial review** — `aaid review <target>` runs an AI review and writes findings to a `review.md`. The target dispatches: a planning artifact (`prd` \| `architecture` \| `backlog` \| `brd` \| `srs` \| `gtm` \| `requirements`) → `planning/<target>/review.md`; a file, directory, or `STORY-ID` → code review. Run with no target to be asked what to review. Chat equivalent: `/aaid-review`.
 
 ---
 
@@ -249,7 +257,7 @@ aaid skill competitor-analysis "product name"
 
 ## Chat Commands — Claude Code
 
-After `aaid init`, **30 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
+After `aaid init`, **34 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
 
 > **Commands not showing?** Press `Ctrl+Shift+P` → **Developer: Reload Window** after init.
 
@@ -262,6 +270,7 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 | Command | Description |
 |---|---|
 | `/aaid-help` | Full command reference grouped by category with CLI equivalents |
+| `/aaid-tutorial` | **New here? Start with this.** Guided walkthrough — asks new vs existing (brownfield) project, then lists which commands to run, where (chat vs terminal), and why |
 | `/aaid-chat` | Open a conversation with a specialist — PM, Architect, Dev, QA, Security, DevOps, Reviewer, Marketing, or Docs — loaded with your project context |
 
 ---
@@ -285,7 +294,7 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 
 | Command | Output |
 |---|---|
-| `/aaid-architecture` | System architecture, Mermaid diagrams, ADRs, API contracts, data model |
+| `/aaid-architecture` | System architecture + four diagram views (`arch-views.md`: System Map, Module Map, Data Flow, Dependency Graph), ADRs, API contracts, data model, and an optional presentable HTML deck (`archdeck.html`) |
 | `/aaid-scaffold` | Apply a design pattern (clean-architecture, hexagonal, CQRS, event-driven, repository…) to your project structure |
 | `/aaid-pattern-audit` | Audit codebase against target architecture — scores 6 dimensions, lists every violation with file + line, produces migration roadmap |
 
@@ -305,6 +314,7 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 
 | Command | Output |
 |---|---|
+| `/aaid-review [target]` | Adversarial review — dispatches on the target: a planning artifact (`prd`, `architecture`, `backlog`…) gets a severity-tagged review in its `review.md`; a file/dir/STORY-ID gets a code review. Asks what to review if no target given |
 | `/aaid-review-code` | PR-style code review — inline findings, quality scores, final verdict |
 | `/aaid-threat-model` | OWASP Top 10 + STRIDE threat model, secret detection, auth review, remediation list |
 
@@ -337,6 +347,7 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 | Command | Description |
 |---|---|
 | `/aaid-debug` | Structured root cause analysis for any error or unexpected behaviour |
+| `/aaid-remember` | Record a decision, gotcha, pattern, or domain fact to `.aaid/memory.md` — persists across sessions |
 | `/aaid-explain-code` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas |
 | `/aaid-generate-docs` | README, API reference, CHANGELOG, CONTRIBUTING guide, or component deep-dives |
 | `/aaid-publish` | Convert any artifact markdown to formatted HTML — open in browser and print to PDF |
@@ -378,7 +389,7 @@ aaid init --copilot
 ```
 
 Generates:
-- **`.github/prompts/aaid-*.prompt.md`** — all 30 prompts in Copilot's reusable-prompt format
+- **`.github/prompts/aaid-*.prompt.md`** — all 34 prompts in Copilot's reusable-prompt format
 - **`.github/copilot-instructions.md`** — project context + prompt list + file context guidance
 
 Invoke in Copilot Chat with `#aaid-requirements`, `#aaid-dev-story`, etc.
@@ -386,7 +397,7 @@ Invoke in Copilot Chat with `#aaid-requirements`, `#aaid-dev-story`, etc.
 **Include file context** for best results:
 ```
 #file:.aaid/state.json #aaid-sprint-board
-#file:aaid_artifacts/planning/requirements.md #aaid-dev-story
+#file:aaid_artifacts/planning/requirements/requirements.md #aaid-dev-story
 ```
 
 > Re-run `aaid init --copilot` after `aaid init --add-service` to regenerate prompts with the new service included.
@@ -423,7 +434,10 @@ gates:
   code_standards:   { enabled: true, blocking: true, max_lint_errors: 0, max_complexity: 10 }
   test_coverage:    { enabled: true, blocking: true, minimum_coverage: 80 }
   security_scan:    { enabled: true, blocking: true, fail_on: [critical, high] }
+  adversarial_review: { enabled: true, blocking: false, block_on: [critical] }
 ```
+
+> **Adversarial-review gate** — `adversarial_review` governs whether `aaid review` / `/aaid-review` findings *block* progression. Advisory by default (`blocking: false`): reviews just write `review.md`. Set `blocking: true` and `aaid sprint plan` will halt if a planning artifact's review verdict is `NOT_READY` or has a finding at a `block_on` severity — until fixed or overridden with `aaid gate skip adversarial-review -r "reason"`.
 
 ### Provider examples
 
@@ -453,7 +467,7 @@ Runs after the architecture phase. Checks the architecture document, not code.
 
 | Check | Severity |
 |---|---|
-| At least one ADR in `aaid_artifacts/planning/adrs/` | High |
+| At least one ADR in `aaid_artifacts/planning/architecture/adrs/` | High |
 | Every configured pattern mentioned in architecture output | High |
 | No component with more than 5 listed responsibilities | Medium |
 | API contracts / endpoint definitions present | Medium |
@@ -522,22 +536,48 @@ ASP.NET Core · Minimal API · Blazor Server · Blazor WebAssembly · gRPC · MA
 
 ```
 your-project/
-├── aaid.config.yaml               ← Project config (commit this)
+├── aaid.config.yaml                ← Project config (commit this)
+├── CLAUDE.md                       ← Yours — imports live context via @.aaid/context.md
 ├── .aaid/
-│   └── state.json                 ← Sprint & phase state (gitignored)
+│   ├── state.json                  ← Sprint & phase state (gitignored)
+│   ├── context.md                  ← Live sprint/story/gate context (aaid-owned, auto-updated)
+│   ├── memory.md                   ← Decisions, gotchas, patterns (agent-written, persists)
+│   ├── codeindex.json              ← Codebase symbol index (aaid index)
+│   └── repomap.md                  ← Human-readable codebase map
 ├── .claude/
-│   └── commands/                  ← 30 Claude Code slash commands
-├── .github/                       ← Created by aaid init --copilot
-│   ├── copilot-instructions.md    ← Copilot workspace context
-│   └── prompts/                   ← 30 Copilot prompt files
+│   └── commands/                   ← Claude Code slash commands
+├── .github/                        ← Created by aaid init --copilot
+│   ├── copilot-instructions.md
+│   └── prompts/
 └── aaid_artifacts/
-    ├── planning/                  ← requirements.md, architecture.md, backlog.md, adrs/
-    ├── tracking/stories/          ← E-01-01.md, E-01-02.md …
-    ├── implementation/            ← Dated folders per session
-    ├── docs/                      ← API reference, generated guides
-    ├── templates/                 ← HTML templates for /aaid-publish
-    └── exports/                   ← Published HTML documents
+    ├── project-context.md          ← Static rules spine (stack, patterns, conventions)
+    ├── sprint-status.yaml          ← Human-readable board, auto-generated
+    ├── planning/                   ← One co-located folder per deliverable
+    │   ├── prd/                     · prd.md, review.md, versions/
+    │   ├── brd/  ·  requirements/  ·  backlog/  ·  gtm/  …
+    │   └── architecture/
+    │       ├── architecture.md
+    │       ├── arch-views.md        ← System Map · Module Map · Data Flow · Dependency Graph
+    │       ├── archdeck.html        ← Optional presentable slide deck
+    │       └── adrs/                ← ADR-001-*.md
+    ├── implementation/
+    │   └── STORY-001/               · story.md, impl-notes.md, review.md, versions/
+    ├── sprints/                    ← Per-sprint summary + retrospective
+    ├── standups/                   ← Dated daily standup reports
+    ├── reviews/                    ← Code-review & debug session logs
+    ├── logs/                       ← Daily activity, changelog, deferred items
+    ├── docs/                       ← API reference, generated guides
+    ├── templates/                  ← HTML templates for /aaid-publish
+    └── exports/                    ← Published HTML documents
 ```
+
+**Ownership & live context.** `.aaid/context.md` holds your live project state — active sprint, in-flight stories, gate results — and aaid rewrites it on every state change. Your `CLAUDE.md` stays yours: aaid adds two `@`-import lines once (`.aaid/context.md` and `.aaid/memory.md`), so Claude Code loads fresh context every session without re-analysis, and your own notes are never touched. GitHub Copilot users can reference these files directly.
+
+**Cross-session memory.** `.aaid/memory.md` is an agent-written log of decisions, gotchas, patterns, and domain knowledge that persists across sessions — the experiential complement to `state.json`. aaid seeds it once and never overwrites it; agents and developers append to it via `aaid remember "<note>" -t <type>` or the `/aaid-remember` chat command. Because it's imported into every session, a lesson learned today is available automatically tomorrow.
+
+**Co-located, versioned artifacts.** Each planning deliverable and each story lives in its own folder alongside its `review.md` and a `versions/` history. Regenerating an artifact snapshots the previous copy into `versions/vNNN-YYYY-MM-DD/` before overwriting — a full audit trail with no git required, while the current file always stays at the predictable root path (e.g. `planning/prd/prd.md`).
+
+**Workspace mode.** Product-wide planning lives at the workspace root; app-specific architecture, implementation, and docs live inside each app directory. The same folder layout applies at both levels.
 
 ---
 

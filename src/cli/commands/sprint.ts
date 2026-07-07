@@ -8,6 +8,7 @@ import { TrackingManager } from '../../core/tracking-manager.js'
 import { writeLiveContext } from '../../core/context-writer.js'
 import { logger } from '../../core/logger.js'
 import { printWorkflowHint } from '../../core/next-steps.js'
+import { checkReviewGate } from '../../core/review-gate.js'
 import type { Sprint, Story, ItemStatus, ProjectStatus } from '../../types/artifact.types.js'
 
 const FIBONACCI = [1, 2, 3, 5, 8, 13, 21]
@@ -293,6 +294,16 @@ export function registerSprintCommand(program: Command): void {
         switch (subcommand) {
           // ----------------------------------------------------------------
           case 'plan': {
+            // Blocking-review gate — halts planning if an artifact review fails (opt-in)
+            const reviewGate = await checkReviewGate(projectRoot, config, coordinator)
+            if (reviewGate.blocked) {
+              spinner.stop()
+              logger.error('Sprint planning blocked by adversarial review:')
+              for (const m of reviewGate.messages) process.stdout.write(`    ${chalk.red('✕')} ${m}\n`)
+              logger.info('Fix the artifact(s) and re-run `aaid review <artifact>` (or `/aaid-review` in chat),')
+              logger.info('or override with `aaid gate skip adversarial-review -r "reason"`.')
+              process.exit(1)
+            }
             const proposedSprint = await proposeSprint(tracking)
             if (!proposedSprint) {
               logger.warn('Sprint planning aborted.')
