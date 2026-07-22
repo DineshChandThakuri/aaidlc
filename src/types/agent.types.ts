@@ -5,6 +5,7 @@ export type SDLCPhase =
   | 'requirements'
   | 'competitor-analysis'
   | 'gtm'
+  | 'design'
   | 'architecture'
   | 'development'
   | 'testing'

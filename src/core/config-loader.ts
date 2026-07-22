@@ -31,7 +31,7 @@ const configSchema = z.object({
     patterns: z.array(z.string()).default([]),
   }),
   agents: z.object({
-    enabled: z.array(z.string()).default(['pm', 'architect', 'dev', 'qa', 'security', 'reviewer', 'docs', 'devops']),
+    enabled: z.array(z.string()).default(['pm', 'designer', 'architect', 'dev', 'qa', 'security', 'reviewer', 'docs', 'devops']),
     ai_provider: z.enum(['claude', 'openai', 'gemini', 'openai-compatible'] as [AIProvider, ...AIProvider[]]).default('claude'),
     model: z.string().default('claude-sonnet-4-6'),
     api_key_env: z.string().optional(),
@@ -45,6 +45,7 @@ const configSchema = z.object({
   gates: z.object({
     maxRetries: z.number().int().min(0).max(10).default(3),
     design_review: gateConfigSchema.extend({ require_adr: z.boolean().default(true) }).default({}),
+    ux_review: gateConfigSchema.extend({ require_accessibility: z.boolean().default(true) }).default({}),
     code_standards: gateConfigSchema.extend({
       max_lint_errors: z.number().default(0),
       max_complexity: z.number().default(10),
@@ -93,6 +94,12 @@ export async function loadConfig(searchFrom?: string): Promise<AaidConfig> {
       'aaid.config.json',
       '.aaid/aaid.config.yaml',
     ],
+    // cosmiconfig v9's default strategy only inspects the starting directory and
+    // stops at the first .git/package.json boundary — which breaks polyrepo
+    // workspaces where the config lives at the workspace root ABOVE each service's
+    // own git repo. 'global' restores upward directory-tree search so a gate run
+    // (or any command) invoked from inside a service still finds the root config.
+    searchStrategy: 'global',
   })
 
   const result = await explorer.search(searchFrom ?? process.cwd())

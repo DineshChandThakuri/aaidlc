@@ -1,6 +1,6 @@
 export type ArtifactKind =
   | 'project-plan' | 'roadmap' | 'brd' | 'prd' | 'srs'
-  | 'architecture' | 'adr' | 'competitor-analysis' | 'gtm'
+  | 'design' | 'architecture' | 'adr' | 'competitor-analysis' | 'gtm'
   | 'backlog' | 'sprint' | 'epic' | 'story' | 'daily-log'
   | 'changelog' | 'deferred'
 

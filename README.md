@@ -17,7 +17,7 @@ Learn more on the official website: https://aaidlc.com/
 - **Enforced quality gates** — runs real tools (ESLint, coverage, secret scanners) and blocks on failure
 - **Multi-LLM** — Claude, OpenAI, Gemini, or any local model via Ollama
 - **Cross-session memory** — agents record decisions, gotchas, and patterns to `.aaid/memory.md`; that knowledge auto-loads into every future session
-- **34 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
+- **37 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
 
 ---
 
@@ -103,7 +103,7 @@ Best for: automated pipelines, CI/CD, batch story processing.
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 34 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 37 slash commands appear in your Claude Code chat.
 
 ```
 /aaid-requirements → /aaid-architecture → /aaid-dev-story
@@ -119,7 +119,7 @@ Generates reusable prompt files for GitHub Copilot Chat. Run once after `aaid in
 aaid init --copilot
 ```
 
-Produces `.github/prompts/aaid-*.prompt.md` (34 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
+Produces `.github/prompts/aaid-*.prompt.md` (37 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
 
 > **Coverage note**: Content generation works fully. File auto-save requires a manual copy step — Copilot shows output in chat, you save it to disk.
 
@@ -162,6 +162,8 @@ ollama pull llama3.2
 | `aaid init --add-service` | Add a new app/service to an existing workspace |
 | `aaid init --copilot` | Generate GitHub Copilot prompt files for the current project |
 | `aaid status` | Project health dashboard — artifacts, active sprint, gate results |
+| `aaid sync` | Regenerate `sprint-status.yaml`, per-story files, and `.aaid/context.md` from `.aaid/state.json` (no state change) — run after chat-driven changes |
+| `aaid context export` | Bundle project context into a shareable pack for a Claude Project / bot — `--audience ba\|dev\|all` (default `ba`). BA packs also emit `story-assistant-instructions.md`. In a workspace, bundles shared **product** context plus each selected service (interactive app checklist; `--all-apps` / `--app <name>` / `--yes` for CI). No API key |
 | `aaid migrate` | Brownfield onboarding — scans codebase, generates requirements + architecture + backlog |
 | `aaid restructure` | Sync `aaid_artifacts/` layout with the installed aaidlc version — run after upgrading (`--dry-run` to preview) |
 | `aaid remember "<note>" -t <type>` | Record a learning to `.aaid/memory.md` (`type`: decision \| gotcha \| pattern \| domain \| note) |
@@ -171,6 +173,10 @@ ollama pull llama3.2
 | `aaid index --status` | Show index age, file count, and staleness |
 
 > **Codebase Index** (`aaid index`) — Runs a pure-regex symbol extractor across your project (TypeScript, Python, Java, Go, PHP, Ruby, Rust, C#) and produces `.aaid/codeindex.json` + `.aaid/repomap.md`. All CLI agents automatically inject the repomap into their system prompt, giving them an accurate map of your codebase without scanning every file on each run. Re-run after significant code changes; the default mode is incremental (only re-parses modified files).
+
+> **Context packs for non-repo roles** (`aaid context export`) — Bundles the project's durable context (requirements, PRD, domain glossary, backlog, or — for `--audience dev` — architecture, ADRs, conventions, codebase map) into a single portable `aaid_artifacts/exports/context-pack-<audience>.md`. It's a projection of existing artifacts, so it needs no API key and is safe to run in CI. **BA use:** run `aaid context export` (default `--audience ba`), upload the pack as *knowledge* to a shared Claude Project, and paste the emitted `story-assistant-instructions.md` as the Project's *instructions* — now BAs draft app-aware, tracker-ready stories from the browser, no repo or IDE needed. Re-run on design changes (or in CI on merge) to keep it current.
+>
+> **Workspaces (multiple services):** the pack always includes shared **product** context, then layers on each service's own artifacts as clearly labelled sections (`## <service> — Requirements`), so provenance survives. Run interactively to get a checklist of every app (all pre-selected — unselect any to skip); or scope it non-interactively with `--all-apps`, `--app <name>` (repeatable / comma-separated), or `--yes`. A non-TTY shell (CI) defaults to all apps. Selecting a single service writes a service-suffixed file (`context-pack-ba-<service>.md`) so per-service Claude Projects don't clobber each other, and a mistyped `apps[].path` warns loudly instead of silently dropping the service.
 
 ---
 
@@ -213,6 +219,22 @@ Gates run real tools against real code and block on failure.
 | `aaid gate list-bypasses` | Show all active and expired bypasses |
 
 > **Adversarial review** — `aaid review <target>` runs an AI review and writes findings to a `review.md`. The target dispatches: a planning artifact (`prd` \| `architecture` \| `backlog` \| `brd` \| `srs` \| `gtm` \| `requirements`) → `planning/<target>/review.md`; a file, directory, or `STORY-ID` → code review. Run with no target to be asked what to review. Chat equivalent: `/aaid-review`.
+
+> **Test plan** — `aaid test-plan <STORY-ID>` generates an AC-traceable test plan (manual test cases + traceability table + automation notes) for a story → `implementation/<STORY-ID>/test-plan.md`. For QA to verify against, and for `/aaid-generate-tests` to codify. Chat equivalent: `/aaid-test-plan`.
+
+---
+
+### QA Automation
+
+A Playwright-based test-automation suite, driven by the story test plans. Convention: **folders = features, tags = stories** — every spec is tagged (`@STORY-014`, `@TC-3`, `@P1`), so scoped runs and AC-coverage reporting work by scanning.
+
+| Command | Description |
+|---|---|
+| `aaid qa-automation setup` | Readiness check → scaffolds `qa-automation/` (Playwright config, smoke spec, page objects, fixtures), registers it as a workspace app, writes the CI workflow, and wires Playwright MCP so chat agents can drive a browser. Flags: `--check`, `--dir`, `--skip-install`, `-y` |
+| `aaid qa-automation status` | Per-story dashboard: test cases ⇄ automated specs ⇄ last run ⇄ AC coverage, with gaps flagged (`--story STORY-ID` for detail, `--json`) |
+| `aaid qa-automation run` | Run the suite — `--story STORY-014` (specs tagged for that story), `--smoke`, `--project e2e\|api` |
+
+> `aaid qa` works as an alias for `aaid qa-automation` (e.g. `aaid qa status`). Note: `aaid run qa` is the *AI QA agent*; `aaid qa-automation` is the *test suite*. Authoring happens in chat: `/aaid-automate STORY-ID` turns a test plan's E2E cases into tagged specs — exploring the live app via Playwright MCP — and `/aaid-qa-status` is the chat dashboard.
 
 ---
 
@@ -257,7 +279,7 @@ aaid skill competitor-analysis "product name"
 
 ## Chat Commands — Claude Code
 
-After `aaid init`, **34 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
+After `aaid init`, **37 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
 
 > **Commands not showing?** Press `Ctrl+Shift+P` → **Developer: Reload Window** after init.
 
@@ -306,6 +328,9 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 |---|---|
 | `/aaid-write-story` | Write a user story card with acceptance criteria |
 | `/aaid-dev-story` | Implement a story end-to-end — source file + test file + implementation record |
+| `/aaid-test-plan` | AC-traceable test plan for a story — manual test cases + traceability table + automation notes (for QA, before or after implementation) |
+| `/aaid-automate` | Turn a story's test plan into tagged Playwright specs in `qa-automation/` — explores the live app via Playwright MCP, generates, runs, updates traceability |
+| `/aaid-qa-status` | QA automation dashboard — per story: test cases ⇄ automated specs ⇄ last run ⇄ AC coverage |
 | `/aaid-generate-tests` | Complete, runnable test suite for a source file or component |
 
 ---
@@ -389,7 +414,7 @@ aaid init --copilot
 ```
 
 Generates:
-- **`.github/prompts/aaid-*.prompt.md`** — all 34 prompts in Copilot's reusable-prompt format
+- **`.github/prompts/aaid-*.prompt.md`** — all 37 prompts in Copilot's reusable-prompt format
 - **`.github/copilot-instructions.md`** — project context + prompt list + file context guidance
 
 Invoke in Copilot Chat with `#aaid-requirements`, `#aaid-dev-story`, etc.
@@ -549,6 +574,10 @@ your-project/
 ├── .github/                        ← Created by aaid init --copilot
 │   ├── copilot-instructions.md
 │   └── prompts/
+├── qa-automation/                  ← Playwright E2E/API suite (aaid qa-automation setup)
+│   ├── tests/e2e/<feature>/        · folders = features, tags = stories (@STORY-x @TC-n)
+│   ├── pages/ · fixtures/ · utils/
+│   └── playwright.config.ts
 └── aaid_artifacts/
     ├── project-context.md          ← Static rules spine (stack, patterns, conventions)
     ├── sprint-status.yaml          ← Human-readable board, auto-generated

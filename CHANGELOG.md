@@ -7,6 +7,152 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.10.0] — 2026-07-22
+
+### Added — Principal Product Designer agent + `design` SDLC phase
+
+A specialized **UI/UX designer agent** now sits between requirements and architecture in the pipeline. It turns product requirements into an implementable design specification the architect and developers build against.
+
+- **New agent `designer`** (`aaid run designer` / `/aaid-design`) — a Principal Product Designer producing a 9-section spec: UX strategy & design principles, personas & user journeys (Mermaid), information architecture & navigation map, key screens & wireframes, interaction & state design, design-system foundations (tokens + component inventory), a WCAG 2.1 AA accessibility specification, responsive/breakpoint behavior, and architecture/dev handoff notes.
+- **New `design` phase** runs after requirements/discovery and before architecture. `aaid run all` executes it automatically; downstream agents (architect, dev, qa, reviewer, docs) now receive the design spec as prior context.
+- **Design artifact** is written to `aaid_artifacts/planning/design/design.md` and surfaces in `aaid status`, the live context file, and the context-export pack.
+- **New chat command `/aaid-design`** (Claude Code + Copilot) with interview → spec → save → handoff flow, added to the recommended new-project flow.
+- Reviewable via `aaid review design` / `/aaid-review design`.
+
+### Added — `ux-review` quality gate
+
+A dedicated blocking gate for the `design` phase that verifies the spec actually documents what downstream phases depend on: **accessibility (WCAG 2.1 AA)**, a design system (tokens + component inventory), explicit UI states (empty/loading/error/success/disabled), wireframes, and responsive behavior. Configurable via `gates.ux_review` (with `require_accessibility`). Run standalone with `aaid gate run ux-review`.
+
+---
+
+## [1.9.1] — 2026-07-13
+
+### Fixed — config discovery in polyrepo workspaces (gates no longer fail with "No aaid.config.yaml found")
+
+In a **polyrepo** workspace — where `aaid.config.yaml` lives at the workspace root and each service is its own git repo one level below — running any command from inside a service (most visibly the **pre-commit hook**, which must `cd` to the service's own repo root) failed with:
+
+```
+✖ Gate run failed
+  ✗ No aaid.config.yaml found. Run `aaid init` to scaffold your configuration.
+```
+
+Root cause: cosmiconfig v9 changed its default so `search()` **no longer walks up the directory tree** — it inspects only the starting directory and stops at the first `.git` / `package.json` boundary. Since a service repo has its own `.git`, discovery stopped there and never reached the workspace-root config. This affected every polyrepo commit (the message appeared once per gate), and any `aaid` command run from a subdirectory.
+
+Fix: `loadConfig` now passes `searchStrategy: 'global'` to cosmiconfig, restoring the upward directory-tree search. A command run from inside a service now correctly finds the workspace-root `aaid.config.yaml`. Single-app and monorepo projects are unaffected (the config was already in the search path).
+
+---
+
+## [1.9.0] — 2026-07-13
+
+### Fixed — `/aaid-generate-docs` is now workspace-aware
+
+Previously `/aaid-generate-docs` always wrote to the workspace-root `aaid_artifacts/` (and root `README.md` / `CHANGELOG.md` / `CONTRIBUTING.md`), even in a workspace — so a service's own API reference, overview, or component docs couldn't be generated into that service, and there was no way to say "document the backend" vs "document the whole product." (`/aaid-generate-docs` was never in the per-app command set, so this had been the behaviour since the command was introduced — not a regression.)
+
+In a workspace, `/aaid-generate-docs` now asks **first** (Step 0) whether you're documenting the **overall / project-level** system or a **specific service**, and lists every configured service. The chosen scope fixes two roots for every output path:
+
+- **`{root}`** — the scope's top directory, where `README.md`, `CHANGELOG.md`, and `CONTRIBUTING.md` live (workspace root for *overall*, the service's own folder for a service).
+- **`{base}`** — the scope's `aaid_artifacts/`, where the API reference, project overview, and component deep-dives are written (and read from, for the overview's architecture/requirements inputs).
+
+So the backend's API reference lands in `./backend/aaid_artifacts/docs/api-reference.md` and its README in `./backend/README.md`, while an overall README/overview stays at the workspace root. Service docs stay inside their service; the command never writes a service's docs to the root or vice-versa.
+
+This change is scoped to `/aaid-generate-docs` only — no other command's behaviour was touched. Single-app projects are unchanged (no Step 0; identical literal paths as before). **Regenerate commands after upgrading** — run `aaid init`, then reload your editor window.
+
+> Note: the CLI twin `aaid run docs` (and its `DocsAgent`) still writes to root-relative paths and `aaid run` has no `--app` flag — that surface remains a separate, unaddressed gap.
+
+---
+
+## [1.8.0] — 2026-07-10
+
+### Fixed — `/aaid-publish` is now workspace-aware
+
+Previously `/aaid-publish` always discovered from and wrote to the workspace-root `aaid_artifacts/`, even in a workspace — so a service's own docs couldn't be published into that service, and the command couldn't distinguish an overall doc from a service doc. (`/aaid-publish` was never in the per-app command set, so this had been the behaviour since the command was introduced in 0.3.0 — not a regression.)
+
+In a workspace, `/aaid-publish` now asks **first** whether you're publishing an **overall / project-level** doc or a **service-specific** one, and lists every configured service. The chosen scope fixes the base directory for both discovery and output:
+
+- **Overall** → workspace root `aaid_artifacts/` — product-wide docs are discovered and written to `aaid_artifacts/exports/` there.
+- **A service** → that service's `<path>/aaid_artifacts/` — service docs are discovered and written to the service's own `exports/` (falling back to the workspace-root template if the service has none).
+
+Single-app projects are unchanged. **Regenerate commands after upgrading** — run `aaid init`, then reload your editor window.
+
+---
+
+## [1.7.0] — 2026-07-10
+
+### Added — multi-service context packs (`aaid context export` in workspaces)
+
+`aaid context export` now understands workspaces. Previously it bundled only the workspace-root artifacts and silently ignored each service's own `aaid_artifacts/` — so a BA pack for a multi-service product missed the service-specific requirements and domain rules. It now assembles the shared **product** context *plus* every selected service, and it does so as a curation choice you control.
+
+- **Shared + per-service, always labelled.** The pack always includes product-level context, then layers each service's artifacts as labelled sections (`## <service> — Requirements`, `## <service> — Domain glossary & business rules`, …) so a story assistant never conflates one service's domain language with another's. A `Services included:` line records provenance.
+- **Interactive app checklist.** Run it in a workspace and you get a checkbox of every configured app — all pre-selected, unselect any to skip. Apps with no `aaid_artifacts/` are annotated and pre-unchecked; a missing path is flagged in red.
+- **Scriptable overrides (CI-safe).** `--all-apps` (everything, no prompt), `--app <name>` (repeatable / comma-separated subset), `--yes` (accept all). A **non-TTY shell defaults to all apps** instead of hanging, so `aaid context export --all-apps` drops cleanly into a CI job on merge.
+- **Per-service files.** Selecting exactly one service writes a service-suffixed pack (`context-pack-ba-<service>.md`) and instructions, so per-service Claude Projects don't overwrite each other.
+- **Loud on misconfiguration.** An `apps[].path` that doesn't resolve now warns explicitly (`check aaid.config.yaml apps[].path`) and is skipped, rather than a whole service silently vanishing from the pack.
+- **Service-aware instructions.** For multi-service packs, `story-assistant-instructions.md` gains a "Multiple services" section telling the assistant to determine (or ask) which service a story targets and to ground it in that service's section plus shared product rules.
+
+Single-app projects are unchanged.
+
+---
+
+## [1.6.0] — 2026-07-08
+
+### Added — `aaid context export` (portable context packs for non-repo roles)
+
+Bundles the project's durable context into a single self-contained file so people who don't work in the repo — Business Analysts especially — can still work *with* the app's context. It's a projection of existing artifacts (no new source of truth), so it needs **no API key** and is safe to run in CI.
+
+- **`aaid context export --audience ba|dev|all`** (default `ba`) → writes `aaid_artifacts/exports/context-pack-<audience>.md`.
+  - **`ba`** — requirements / PRD / BRD + **domain glossary** (the Domain section of `.aaid/memory.md`) + backlog + story conventions. Deep architecture, ADRs, full memory, and the codebase map are trimmed.
+  - **`dev`** — architecture + arch-views + ADRs + conventions (`project-context.md`) + full memory + codebase map, for onboarding.
+  - **`all`** — the union.
+- BA/all exports also emit **`story-assistant-instructions.md`** — a ready-to-paste instruction block that turns a shared Claude Project into an app-aware story-writing assistant.
+- Reports which artifacts were included vs missing (with fixes), and strips YAML frontmatter from bundled sections.
+
+**BA workflow it unlocks:** run `aaid context export`, upload the pack as *knowledge* to a shared Claude Project, paste `story-assistant-instructions.md` as the Project's *instructions* — BAs then draft app-aware, tracker-ready stories from the browser (no repo, no IDE). Re-run on design changes, or wire into CI on merge to keep it fresh.
+
+---
+
+## [1.5.0] — 2026-07-08
+
+### Added — QA test automation (`aaid qa-automation` + `/aaid-automate`)
+
+A Playwright-based automation layer driven by story test plans — the acceptance criteria the team already agreed on become the source of truth for what gets automated.
+
+**New CLI namespace `aaid qa-automation`** (alias: `aaid qa`):
+- **`setup`** — readiness check (aaid init'd, architecture, test plans, git, app reachable) → scaffolds a `qa-automation/` suite (Playwright config with `e2e` + `api` projects, smoke spec, page-object + fixture skeletons, conventions README), registers it as a workspace app so gates and the pre-commit hook cover test code, writes a `qa-e2e` CI workflow (smoke on PR, full on main), and wires **Playwright MCP** into `.mcp.json` so chat agents can drive a real browser. `--check`, `--dir`, `--skip-install`, `-y`.
+- **`status`** — per-story dashboard: test cases ⇄ automated specs ⇄ last-run results ⇄ **acceptance-criteria coverage**, with gaps flagged (unautomated P1 cases, ACs with no covering test). Derived entirely by scanning test plans, spec tags, and the last Playwright report — no stored state to drift. `--story` for detail, `--json`.
+- **`run`** — scoped runs by aaidlc concepts: `--story STORY-014` (tag-grep), `--smoke`, `--project e2e|api`.
+
+**New chat commands:**
+- **`/aaid-automate [story]`** — turns a test plan's E2E cases into tagged Playwright specs: explores the live app via Playwright MCP (role-based locators), places files by the **folders = features, tags = stories** convention, reuses page objects, runs and iterates (fix-after-approval, never weakens assertions), and writes traceability back into the test plan's "Automation status" section.
+- **`/aaid-qa-status`** — the dashboard in chat, with next actions offered for gaps and failures.
+
+**The traceability chain:** AC (story) → TC (`test-plan.md`) → spec (`@TC-n` tag) → last-run result. `aaid test-plan` output now ends with an "Automation status" section that `/aaid-automate` maintains. Test plans, `/aaid-dev-story` next-steps, and `/aaid-tutorial` all surface the automation step after implementation.
+
+---
+
+## [1.4.0] — 2026-07-07
+
+### Added — `aaid test-plan` / `/aaid-test-plan` (QA test plans)
+
+Generates an **acceptance-criteria-traceable test plan** for a story: manual test cases (Given/When/Then, typed and prioritized), a **traceability table** mapping every AC to its covering case (flagging any AC with no test), and automation notes — written to `implementation/<STORY-ID>/test-plan.md`.
+
+- Serves **manual QA** (executable cases they can read in a browser Claude Project via the context pack) and **automation QA / SDETs** (hand the plan to `/aaid-generate-tests` to codify).
+- Available as `aaid test-plan <STORY-ID>` (CLI) and `/aaid-test-plan` (chat).
+- Recommended after implementation — now surfaced in the `/aaid-dev-story` next-steps and the `/aaid-tutorial` build loop.
+
+---
+
+## [1.3.0] — 2026-07-07
+
+### Added — `aaid sync` (reconcile projections after chat-driven changes)
+
+`sprint-status.yaml`, `.aaid/context.md`, and the per-story `implementation/<STORY-ID>/story.md` files are **projections** of `.aaid/state.json`. CLI commands (`sprint`, `story`, `gate`, `epic`) refresh them automatically; **chat commands edit `state.json` directly and did not**, so after chat-driven sprint planning or story updates the projections went stale (e.g. `sprint-status.yaml` never populated).
+
+- **`aaid sync`** regenerates all projections from `state.json` with **no state change** — the fix when `sprint-status.yaml` looks stale or empty.
+- The chat state-mutating commands (`/aaid-sprint-plan`, `/aaid-story-update`, `/aaid-backlog-groom`) now instruct the agent to **run `aaid sync`** after editing `state.json`, so chat-driven changes keep the projections current — matching the CLI path.
+- `/aaid-tutorial` now explains the state-vs-projections model and when to run `aaid sync`.
+
+---
+
 ## [1.2.0] — 2026-07-07
 
 ### Changed — pre-commit hook runs every gate (no short-circuit)

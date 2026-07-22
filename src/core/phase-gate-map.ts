@@ -15,6 +15,9 @@ export const DEFAULT_PHASE_GATE_MAP: PhaseGateEntry[] = [
   { phase: 'requirements',        gates: [] },
   { phase: 'competitor-analysis', gates: [] },
   { phase: 'gtm',                 gates: [] },
+  { phase: 'design', gates: [
+    { gate: 'ux-review', blocking: true },
+  ]},
   { phase: 'architecture', gates: [
     { gate: 'design-review', blocking: true },
   ]},
@@ -55,6 +58,7 @@ export function nextPhase(current: SDLCPhase, config: AaidConfig): SDLCPhase | n
     'requirements',
     ...(config.discovery?.competitor_analysis ? ['competitor-analysis' as SDLCPhase] : []),
     ...(config.discovery?.gtm_strategy        ? ['gtm' as SDLCPhase]                : []),
+    'design',
     'architecture',
     'development',
     'testing',

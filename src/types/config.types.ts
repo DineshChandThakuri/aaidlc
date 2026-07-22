@@ -14,7 +14,7 @@ export type FrameworkType =
 /** @deprecated Use LanguageType — kept for gate lookup tables that key on language */
 export type StackType = LanguageType
 
-export type AgentName = 'pm' | 'architect' | 'dev' | 'qa' | 'security' | 'reviewer' | 'devops' | 'docs'
+export type AgentName = 'pm' | 'designer' | 'architect' | 'dev' | 'qa' | 'security' | 'reviewer' | 'devops' | 'docs'
 export type AIProvider = 'claude' | 'openai' | 'gemini' | 'openai-compatible'
 export type DesignPattern =
   | 'clean-architecture'
@@ -25,7 +25,7 @@ export type DesignPattern =
   | 'hexagonal'
   | 'cqrs'
 export type SeverityLevel = 'critical' | 'high' | 'medium' | 'low'
-export type GateName = 'design-review' | 'code-standards' | 'test-coverage' | 'security-scan'
+export type GateName = 'design-review' | 'ux-review' | 'code-standards' | 'test-coverage' | 'security-scan'
 
 export interface GateConfig {
   enabled: boolean
@@ -78,6 +78,8 @@ export interface AaidConfig {
   gates: {
     maxRetries: number
     design_review: GateConfig & { require_adr: boolean }
+    /** UX/UI quality gate for the design phase. Optional — loader supplies a default. */
+    ux_review?: GateConfig & { require_accessibility: boolean }
     code_standards: GateConfig & { max_lint_errors: number; max_complexity: number }
     test_coverage: GateConfig & {
       minimum_coverage: number

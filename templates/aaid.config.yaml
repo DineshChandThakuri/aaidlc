@@ -11,6 +11,7 @@ project:
 agents:
   enabled:
     - pm
+    - designer
     - architect
     - dev
     - qa
@@ -51,6 +52,10 @@ gates:
     enabled: true
     blocking: true
     require_adr: true
+  ux_review:
+    enabled: true
+    blocking: true
+    require_accessibility: true   # design spec must document WCAG 2.1 AA
   code_standards:
     enabled: true
     blocking: true

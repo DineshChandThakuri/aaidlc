@@ -2,9 +2,11 @@ import type { SDLCPhase, ContextEnvelope, PhaseResult, AgentOutput } from '../ty
 import type { AaidConfig, AgentName } from '../types/config.types.js'
 import type { GateResult } from '../types/gate.types.js'
 import { DesignReviewGate } from '../gates/design-review.gate.js'
+import { UxReviewGate } from '../gates/ux-review.gate.js'
 import { CodeStandardsGate } from '../gates/code-standards.gate.js'
 import { TestCoverageGate } from '../gates/test-coverage.gate.js'
 import { SecurityScanGate } from '../gates/security-scan.gate.js'
+import { DesignerAgent } from '../agents/designer.agent.js'
 import { ArchitectAgent } from '../agents/architect.agent.js'
 import { DevAgent } from '../agents/dev.agent.js'
 import { QaAgent } from '../agents/qa.agent.js'
@@ -66,6 +68,7 @@ export class Orchestrator {
     // Create gate runner and register all 4 gates
     this.gateRunner = new GateRunner()
     this.gateRunner.register(new DesignReviewGate())
+    this.gateRunner.register(new UxReviewGate())
     this.gateRunner.register(new CodeStandardsGate())
     this.gateRunner.register(new TestCoverageGate())
     this.gateRunner.register(new SecurityScanGate())
@@ -181,6 +184,7 @@ export class Orchestrator {
       'requirements',
       ...(this.config.discovery?.competitor_analysis ? ['competitor-analysis' as SDLCPhase] : []),
       ...(this.config.discovery?.gtm_strategy        ? ['gtm' as SDLCPhase]                 : []),
+      'design',
       'architecture',
       'development',
       'testing',
@@ -223,6 +227,7 @@ export class Orchestrator {
       'requirements':        'pm',
       'competitor-analysis': 'pm',
       'gtm':                 'pm',
+      'design':              'designer',
       'architecture':        'architect',
       'development':         'dev',
       'testing':             'qa',
@@ -328,6 +333,7 @@ export class Orchestrator {
 
     const map = new Map<AgentName, BaseAgentLike>()
     map.set('pm',       new PmAgent(...args))
+    map.set('designer', new DesignerAgent(...args))
     map.set('architect',new ArchitectAgent(...args))
     map.set('dev',      new DevAgent(...args))
     map.set('qa',       new QaAgent(...args))

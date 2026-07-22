@@ -10,7 +10,7 @@ import { stackLabel } from '../../types/config.types.js'
 import type { AaidConfig } from '../../types/config.types.js'
 
 // Planning artifacts that can be reviewed → planning/<base>/<base>.md
-const ARTIFACTS = ['requirements', 'brd', 'prd', 'srs', 'architecture', 'backlog', 'gtm']
+const ARTIFACTS = ['requirements', 'brd', 'prd', 'srs', 'design', 'architecture', 'backlog', 'gtm']
 
 const SYSTEM =
   'You are an adversarial reviewer. You are not here to rubber-stamp — you find real problems and report them with evidence. A finding with no evidence is not a finding.'

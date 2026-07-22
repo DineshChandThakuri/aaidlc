@@ -286,6 +286,7 @@ const PLANNING_FILENAMES: Record<string, string> = {
   'brd':                'brd.md',
   'prd':                'prd.md',
   'srs':                'srs.md',
+  'design':             'design.md',
   'architecture':       'architecture.md',
   'competitor-analysis':'competitor-analysis.md',
   'gtm':                'gtm.md',

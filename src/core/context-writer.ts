@@ -116,7 +116,7 @@ export async function writeLiveContext(
     // ── Planning artifacts present on disk ───────────────────────────────────
     // New layout: planning/<base>/<base>.md  (co-located deliverable folders)
     const artifactsDir   = path.join(projectRoot, 'aaid_artifacts', 'planning')
-    const knownArtifacts = ['requirements', 'architecture', 'backlog', 'brd', 'prd']
+    const knownArtifacts = ['requirements', 'design', 'architecture', 'backlog', 'brd', 'prd']
     const present: string[] = []
     for (const base of knownArtifacts) {
       if (await fs.pathExists(path.join(artifactsDir, base, `${base}.md`))) {

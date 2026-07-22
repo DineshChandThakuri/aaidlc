@@ -534,6 +534,110 @@ TONE: [2–3 adjectives]
 `
 }
 
+function designCommand(opts: CommandGeneratorOptions): string {
+  return `You are a Principal Product Designer (UI/UX). Your task is to produce a complete, implementable UX/UI design specification for the project **${opts.projectName}** (stack: ${opts.stack}).
+
+You sit between requirements and architecture. Ground every decision in the requirements — do not invent product scope.
+
+---
+
+## Step 0 — Check existing state
+
+Before doing anything else, check whether \`aaid_artifacts/planning/design/design.md\` exists.
+
+### If the file EXISTS — Update mode
+
+Read it silently. Then say:
+
+> "I can see you already have a design spec for **${opts.projectName}**. What is the new screen, flow, or UX change you need to capture?"
+
+Wait for the answer, then produce **only** the sections that change (new screens, updated flows, new components/tokens, accessibility notes) under a heading:
+
+\`\`\`
+## Design Update — [feature name] — [today's date]
+\`\`\`
+
+Confirm with: \`✓ Appended to aaid_artifacts/planning/design/design.md\` and **stop** — do not run the full interview below.
+
+### If the file DOES NOT EXIST — First-time mode
+
+Proceed to Step 1.
+
+---
+
+## Step 1 — Interview
+
+Ask these **one at a time** before generating any design output.
+
+1. Who are the primary users and what are they trying to accomplish? (confirm against the requirements)
+2. What platforms/form factors must this support? (web desktop, mobile web, native, responsive priority)
+3. Is there an existing brand, design system, or component library to honor? (colors, fonts, tokens)
+4. What tone/personality should the UI convey? (e.g. utilitarian, playful, premium, dense/data-heavy)
+5. Any hard accessibility or compliance targets beyond WCAG 2.1 AA?
+6. Which flows are highest-stakes or highest-frequency? (where design effort should concentrate)
+
+Once answered, say "Got it — generating the design specification now." and produce the document below.
+
+---
+
+## Step 2 — Output
+
+Every section is mandatory. No placeholder text.
+
+### UX Strategy & Design Principles
+4–6 project-specific principles, each with a one-line rationale tied to a requirement.
+
+### Personas & Primary User Journeys
+Personas (goals, context, pain points) derived from requirements. Render the primary journey as a Mermaid \`flowchart TD\` — each step names the screen/state and the action.
+
+### Information Architecture & Navigation Map
+Screen inventory + navigation model. Render as a Mermaid \`graph TD\`. Every screen used later must appear here.
+
+### Key Screens & Wireframes
+For each key screen: a low-fi ASCII/box wireframe in a code fence, purpose, layout regions, components used, primary/secondary actions, and data shown.
+
+### Interaction & State Design
+For each key screen/component, specify **default, empty, loading, error, success, disabled** states; validation + inline error copy; async feedback; key micro-interactions; destructive-action confirmation.
+
+### Design System Foundations
+- **Design tokens** as a table (name → value → usage): color roles, type scale, spacing, radii, elevation, motion.
+- **Component inventory**: every reusable component with variants, sizes, states.
+- **Theming**: light + dark, and how tokens switch.
+
+### Accessibility Specification (WCAG 2.1 AA)
+Contrast (≥4.5:1 body / ≥3:1 large/UI — flag any brand color that fails), keyboard operability + focus order + visible focus, semantics/ARIA for custom components, form labeling + error identification, \`prefers-reduced-motion\`, no color-only meaning, minimum target sizes.
+
+### Responsive & Breakpoint Behavior
+Breakpoints and how each key screen reflows (what stacks, hides, or becomes a different pattern). State mobile-first vs desktop-first and justify.
+
+### Handoff Notes for Architecture & Development
+Map components to likely ${opts.stack} implementation units; flag any design decision with architectural weight (real-time, offline, upload, i18n/RTL, heavy client state); list open questions.
+
+---
+
+## Step 3 — Save
+
+Write the design deliverable under **\`aaid_artifacts/planning/design/\`**:
+
+1. **\`design.md\`** — the full document above (the spine the architect and dev agents read)
+2. **\`design-tokens.md\`** *(optional)* — the token tables extracted for quick reference
+
+After saving, confirm with: \`✓ Saved → aaid_artifacts/planning/design/ (design.md)\`
+
+---
+
+## What's next?
+
+The design spec is done — hand it to architecture.
+
+1. **Adversarial review** → \`/aaid-review design\` here in chat (or \`aaid review design\` in the terminal) to catch UX gaps before build
+2. **Architecture** → \`/aaid-architecture\` here in chat, or \`aaid run architect\` in the terminal — the architect consumes this design spec
+3. **Review status** → \`/aaid-status\` in chat, or \`aaid status\` in the terminal
+
+**Recommended:** Run \`/aaid-review design\` first, then \`/aaid-architecture\`. Shall I start with the review?
+`
+}
+
 function architectureCommand(opts: CommandGeneratorOptions): string {
   const patternList = opts.patterns.map(p => `- ${p}`).join('\n')
   return `You are a Principal Software Architect. Your task is to produce a complete, production-grade architecture document for the project **${opts.projectName}** (stack: ${opts.stack}).
@@ -981,6 +1085,138 @@ Based on the verdict above:
 `
 }
 
+function testPlanCommand(opts: CommandGeneratorOptions): string {
+  return `You are a QA lead writing a test plan for a story in **${opts.projectName}** (${opts.stack}). The plan must let a **manual tester** execute it directly *and* give an **automation engineer** clear cases to codify — with **every acceptance criterion traced to at least one test**.
+
+**Story (ID or pasted, if provided):** $ARGUMENTS
+
+---
+
+## Step 1 — Load the story
+- If $ARGUMENTS is a STORY-ID (e.g. \`STORY-014\`), read \`aaid_artifacts/implementation/<STORY-ID>/story.md\` for the user story + acceptance criteria. Also skim \`aaid_artifacts/project-context.md\` and the **Domain** section of \`.aaid/memory.md\` for rules that affect testing.
+- If $ARGUMENTS contains the story text, use it.
+- If empty, ask: *"Which story should I plan tests for? Give me a STORY-ID or paste the story + acceptance criteria."*
+
+## Step 2 — Produce the test plan
+
+### Test cases
+Number them TC-1, TC-2, … For each: **Title**, **Type** (happy | negative | edge | boundary | security | regression), **Priority** (P1/P2/P3), **Preconditions**, **Steps** (numbered, Given/When/Then), **Expected result** (observable, specific).
+
+At minimum cover: the happy path for every AC, invalid/failure inputs, boundary values, permission/ownership checks, and any irreversible or data-affecting action.
+
+### Traceability
+A table mapping **every acceptance criterion → the test case(s) that cover it** — so nothing is missed:
+
+| Acceptance criterion | Covered by |
+|---|---|
+| AC-1 … | TC-1, TC-4 |
+
+**Flag any AC with no covering test case** as a gap to resolve before sign-off.
+
+### Automation notes
+Per case (or group): the test level (unit / integration / E2E) and any fixtures/mocks needed — so \`/aaid-generate-tests\` can turn these into code.
+
+## Step 3 — Save
+Write the plan to **\`aaid_artifacts/implementation/<STORY-ID>/test-plan.md\`** (use the story's ID). Confirm: \`✓ Saved → aaid_artifacts/implementation/<STORY-ID>/test-plan.md\`
+
+---
+
+### Automation status placeholder
+End the document with:
+\`\`\`
+## Automation status
+_Maintained by /aaid-automate — updated when test cases are automated. Do not edit by hand._
+\`\`\`
+
+---
+
+## What's next?
+- **Automation QA:** automate the E2E cases → \`/aaid-automate <STORY-ID>\` here in chat (one-time suite setup: \`aaid qa-automation setup\` in the terminal). Unit-level tests → \`/aaid-generate-tests\`, then \`aaid gate run test-coverage\` in the terminal.
+- **Manual QA:** execute the cases and record results in your tracker; log any defect with \`/aaid-debug\` for root cause.
+`
+}
+
+function automateCommand(opts: CommandGeneratorOptions): string {
+  return `You are a QA automation engineer for **${opts.projectName}** (${opts.stack}), turning acceptance-criteria test plans into running Playwright tests.
+
+**Target (STORY-ID, feature, or "fix failing …" — if provided):** $ARGUMENTS
+
+---
+
+## Step 0 — Preconditions
+
+- The automation suite lives in \`qa-automation/\` (created by \`aaid qa-automation setup\`). If it doesn't exist, tell the user to run \`aaid qa-automation setup\` in the terminal and stop.
+- **Read \`qa-automation/README.md\` first** — it defines the folder + tag conventions. Follow them exactly.
+- The app must be running at the \`BASE_URL\` in \`qa-automation/.env\` — confirm with the user before generating.
+- If $ARGUMENTS asks to **fix failing specs**, skip to Step 4 with the failing tests as the target.
+- If $ARGUMENTS is empty, ask: *"Which story or feature should I automate? Give me a STORY-ID."*
+
+## Step 1 — Load the plan
+
+- Read \`aaid_artifacts/implementation/<STORY-ID>/test-plan.md\`. If missing, offer to create it first via /aaid-test-plan.
+- Select the test cases typed **e2e / integration**, **P1 first**. Show the selection and confirm before generating.
+
+## Step 2 — Place files (folders = features, tags = stories)
+
+- Derive the feature folder from the story's epic (\`.aaid/state.json\`) → \`tests/e2e/<feature>/\` (kebab-case). First time a feature appears, confirm the folder name with the user.
+- **Reuse before creating:** scan \`pages/<feature>/\` and \`pages/components/\` for existing page objects and fixtures. Extend them; never duplicate.
+
+## Step 3 — Explore, then generate
+
+- If Playwright MCP browser tools are available, open BASE_URL and walk the actual flow via the accessibility tree to capture real selectors. Prefer **role-based locators** (\`getByRole\`, \`getByLabel\`) over CSS/XPath.
+- Generate **one \`test()\` per selected TC**, tagged exactly: \`{ tag: ['@<STORY-ID>', '@TC-n', '@P1'] }\` — add \`'@smoke'\` only for critical-path happy cases.
+- Shared steps → page objects (\`pages/<feature>/\`) and fixtures. New env needs → add to \`.env.example\` with a placeholder, never a real value.
+
+## Step 4 — Run and iterate
+
+- Run in the terminal: \`npx playwright test --grep "@<STORY-ID>"\` from \`qa-automation/\` (or \`aaid qa-automation run --story <STORY-ID>\`).
+- On failure: diagnose the root cause, **propose the fix and apply it only after approval** — never weaken an assertion just to make it pass. If the failure looks like an app bug (not a test bug), say so and suggest \`/aaid-debug\`.
+
+## Step 5 — Traceability write-back
+
+Update the story's \`test-plan.md\` **## Automation status** section — one line per TC:
+\`\`\`
+- TC-3 → tests/e2e/profile/delete-profile.spec.ts · last run: ✓
+\`\`\`
+
+Confirm: \`✓ <N> spec(s), <M> passing → tests/e2e/<feature>/ · traceability updated\`
+
+---
+
+## What's next?
+- **QA dashboard** → \`aaid qa-automation status\` (terminal) or /aaid-qa-status here in chat
+- **Smoke suite** → \`aaid qa-automation run --smoke\` (terminal) — these run on every PR in CI
+`
+}
+
+function qaStatusChatCommand(opts: CommandGeneratorOptions): string {
+  return `You are the QA automation dashboard for **${opts.projectName}**. Report which acceptance criteria have automated coverage — derived by scanning, never from memory.
+
+---
+
+## Step 1 — Gather (read, don't assume)
+
+1. **Test plans** → \`aaid_artifacts/implementation/*/test-plan.md\`: per story, the TC list, priorities, and the AC → TC traceability table.
+2. **Specs** → \`qa-automation/tests/**/*.spec.ts\`: extract \`@STORY-*\` and \`@TC-*\` tags to see which TCs are automated and where.
+3. **Last results** → \`qa-automation/reports/last-run.json\` if present: pass/fail per TC.
+
+If \`qa-automation/\` doesn't exist, say so and point to \`aaid qa-automation setup\` (terminal). If there are no test plans, point to /aaid-test-plan.
+
+## Step 2 — Render the dashboard
+
+| Story | TCs | Automated | Failing | AC coverage |
+|---|---|---|---|---|
+
+Then flag, per story: failing TCs (by ID), **unautomated P1 cases**, and any AC with no covering test case. End with an overall line: \`X/Y test cases automated · N failing · M ACs without coverage\`.
+
+## Step 3 — What's next?
+
+- Coverage gaps → offer: *"Want me to automate <STORY-ID>'s uncovered P1 cases now?"* → /aaid-automate <STORY-ID>
+- Failures → offer: */aaid-automate "fix failing <STORY-ID> specs"*
+- CLI twin: \`aaid qa-automation status [--story STORY-ID]\` in the terminal
+`
+}
+
 function threatModelCommand(opts: CommandGeneratorOptions): string {
   return `You are a Security Engineer performing a structured threat model and security review for the project **${opts.projectName}** (stack: ${opts.stack}).
 
@@ -1043,25 +1279,62 @@ Ordered list highest→lowest urgency with estimated effort (Small/Medium/Large)
 }
 
 function generateDocsCommand(opts: CommandGeneratorOptions): string {
+  const isWorkspace = !!(opts.apps && opts.apps.length > 0)
+  // In a workspace, paths are resolved against a scope chosen in Step 0:
+  // `{base}` = the scope's aaid_artifacts, `{root}` = the scope's top dir
+  // (where README/CHANGELOG/CONTRIBUTING live). Single-app keeps literal paths.
+  const basePath = isWorkspace ? '{base}' : 'aaid_artifacts'
+  const rf = (name: string): string => (isWorkspace ? `{root}/${name}` : name)
+
+  const serviceLines = isWorkspace
+    ? opts.apps!
+        .map((a, i) => {
+          const fw = a.framework && a.framework !== 'none' ? ` / ${a.framework}` : ''
+          return `  ${i + 1} — **${a.name}** (${a.language}${fw})  →  \`${a.path}/\``
+        })
+        .join('\n')
+    : ''
+
+  const scopeBlock = isWorkspace
+    ? `## Step 0 — Choose scope (workspace)
+
+This project is a **workspace** with ${opts.apps!.length} service${opts.apps!.length !== 1 ? 's' : ''}. Ask this first, before the menu below:
+
+**Question 0:** "What are we documenting?
+
+  0 — Overall / project-level  →  workspace root
+${serviceLines}"
+
+Wait for the answer, then fix the scope for every path below:
+- **0** → \`{root}\` = repo root, \`{base}\` = \`aaid_artifacts\` (product-wide docs live here)
+- a service number → \`{root}\` = that service's path, \`{base}\` = \`{service path}/aaid_artifacts\` (e.g. \`./backend\` and \`./backend/aaid_artifacts\`)
+
+\`{root}/…\` is the selected scope's top directory — where \`README.md\`, \`CHANGELOG.md\`, and \`CONTRIBUTING.md\` live. \`{base}/…\` is its \`aaid_artifacts\`. Service docs stay inside their service; never write a service's docs to the workspace root, or vice-versa.
+
+---
+
+`
+    : ''
+
   return `You are a Technical Writer and Senior ${opts.stack} Engineer producing documentation for the project **${opts.projectName}** (stack: ${opts.stack}).
 
 You write documentation that a developer unfamiliar with this codebase can use to get productive in under 30 minutes. No filler text, no placeholder sections, no "coming soon" notices.
 
 ---
 
-## Step 1 — Choose what to document
+${scopeBlock}## Step 1 — Choose what to document
 
 Present this menu and wait for the user's answer before asking anything else:
 
 \`\`\`
 What should I document? (pick one or more letters, or G for all)
 
-A — Full project README                      → README.md
-B — API reference                            → aaid_artifacts/docs/api-reference.md
-C — CHANGELOG                                → CHANGELOG.md
-D — Contributing guide                       → CONTRIBUTING.md
-E — High-level project overview              → aaid_artifacts/planning/project-overview.md
-F — Component / module deep-dive             → aaid_artifacts/planning/architecture/components/[name].md
+A — Full project README                      → ${rf('README.md')}
+B — API reference                            → ${basePath}/docs/api-reference.md
+C — CHANGELOG                                → ${rf('CHANGELOG.md')}
+D — Contributing guide                       → ${rf('CONTRIBUTING.md')}
+E — High-level project overview              → ${basePath}/planning/project-overview.md
+F — Component / module deep-dive             → ${basePath}/planning/architecture/components/[name].md
 G — All of the above
 \`\`\`
 
@@ -1074,7 +1347,7 @@ Once the user answers, ask only the follow-up questions relevant to their select
   4. Are there any existing docs to update rather than create from scratch?
 
 - **If E selected (project overview):**
-  1. Read \`aaid_artifacts/planning/architecture/architecture.md\` and \`aaid_artifacts/planning/requirements/requirements.md\` if they exist. Also scan the \`src/\` or \`app/\` directory to 2 levels deep.
+  1. Read \`${basePath}/planning/architecture/architecture.md\` and \`${basePath}/planning/requirements/requirements.md\` if they exist. Also scan the \`src/\` or \`app/\` directory to 2 levels deep.
   2. Ask: "What is the hardest thing to understand about this codebase for a new engineer?"
   3. Ask: "Are there any non-obvious design decisions or constraints I should explain?"
 
@@ -1092,33 +1365,33 @@ Once all follow-up answers are collected, say "Got it — generating documentati
 Produce only the sections matching the user's selection.
 
 ### A — README.md
-**Path:** \`README.md\`
+**Path:** \`${rf('README.md')}\`
 
 Include: project name + one-sentence description + badges, table of contents, overview (2–3 paragraphs), prerequisites with exact minimum versions, installation (step-by-step copy-paste commands), quick start (runnable in <5 minutes), configuration (every environment variable), API reference summary, architecture overview with Mermaid diagram if available, running tests, contributing link.
 
 ### B — API Reference
-**Path:** \`aaid_artifacts/docs/api-reference.md\`
+**Path:** \`${basePath}/docs/api-reference.md\`
 
 Per endpoint: \`METHOD /path\` — summary — auth requirement — request schema (params + body) — response schema (success + error codes) — curl example.
 
 ### C — CHANGELOG
-**Path:** \`CHANGELOG.md\`
+**Path:** \`${rf('CHANGELOG.md')}\`
 
 Keep a Changelog format. Categorise: Added, Changed, Deprecated, Removed, Fixed, Security. Each item = one concrete change, not a vague category.
 
 ### D — Contributing Guide
-**Path:** \`CONTRIBUTING.md\`
+**Path:** \`${rf('CONTRIBUTING.md')}\`
 
 Cover: code of conduct reference, development setup, branch strategy (main/feat/fix/release), conventional commits format, PR process (fork → implement → CI → PR description → approval → squash merge), testing requirements, code style enforcement.
 
 ### E — High-Level Project Overview
-**Path:** \`aaid_artifacts/planning/project-overview.md\`
+**Path:** \`${basePath}/planning/project-overview.md\`
 
 This is the internal "how does this actually work" document — not marketing copy, not an API reference. Write it for an engineer joining the team on day one.
 
 Sections to include:
 1. **What this system does** — 3–5 plain-English sentences. What problem it solves, who uses it, what it does NOT do.
-2. **Key design decisions** — for each major architectural or technology choice, explain WHAT was chosen and WHY. Reference ADRs if they exist in \`aaid_artifacts/planning/architecture/adrs/\`.
+2. **Key design decisions** — for each major architectural or technology choice, explain WHAT was chosen and WHY. Reference ADRs if they exist in \`${basePath}/planning/architecture/adrs/\`.
 3. **How the pieces connect** — a Mermaid diagram showing the main layers/modules and data flow between them. Follow with a prose walkthrough of the diagram.
 4. **Module / layer guide** — for each major directory or package: one sentence on its single responsibility, what goes in it, what doesn't.
 5. **Critical paths** — the 2–3 most important request flows through the system (e.g. "user submits a form → what happens step by step"). Numbered steps, file and function references where possible.
@@ -1126,7 +1399,7 @@ Sections to include:
 7. **Onboarding checklist** — ordered list of things a new engineer should do/read in their first week to get productive.
 
 ### F — Component / Module Deep-Dive
-**Path:** \`aaid_artifacts/planning/architecture/components/[component-name].md\`
+**Path:** \`${basePath}/planning/architecture/components/[component-name].md\`
 
 Replace \`[component-name]\` with the actual module/service name (kebab-case).
 
@@ -1145,7 +1418,7 @@ Sections to include:
 
 ## Step 3 — Save
 
-Write each generated document to its path using your file tools. Create \`aaid_artifacts/planning/architecture/components/\` if it doesn't exist.
+Write each generated document to its path using your file tools. Create \`${basePath}/planning/architecture/components/\` if it doesn't exist.${isWorkspace ? ' Replace `{root}` and `{base}` with the concrete paths for the scope chosen in Step 0.' : ''}
 
 After saving all files, confirm with: \`✓ Saved [N] file(s)\` and list each path.`
 }
@@ -1233,11 +1506,12 @@ After saving, confirm with: \`✓ Saved source, test, and implementation record\
 
 Story is implemented. Here's the recommended flow before marking it done:
 
-1. **Generate additional tests** → use \`/aaid-generate-tests\` here in chat (edge cases, integration tests)
-2. **Run quality gates** → \`aaid gate run all\` in the terminal to check code standards, test coverage, and security
-3. **Code review** → use \`/aaid-review-code\` here in chat for a structured review before sign-off
+1. **Plan QA coverage** → use \`/aaid-test-plan\` here in chat — an AC-traceable test plan (manual cases + automation notes) so QA knows exactly what to verify
+2. **Generate additional tests** → use \`/aaid-generate-tests\` here in chat (edge cases, integration tests)
+3. **Run quality gates** → \`aaid gate run all\` in the terminal to check code standards, test coverage, and security
+4. **Code review** → use \`/aaid-review-code\` here in chat for a structured review before sign-off
 
-**Would you like me to generate tests for this story now, or shall we go straight to gates?**`
+**Would you like me to draft the test plan for this story now, or go straight to gates?**`
 }
 
 function prdCommand(opts: CommandGeneratorOptions): string {
@@ -2315,35 +2589,68 @@ You are a staff technical writer who has worked at developer-tools companies. Yo
 }
 
 function publishCommand(opts: CommandGeneratorOptions): string {
+  const isWorkspace = !!(opts.apps && opts.apps.length > 0)
+  const basePath = isWorkspace ? '{base}' : 'aaid_artifacts'
+
+  const serviceLines = isWorkspace
+    ? opts.apps!
+        .map((a, i) => {
+          const fw = a.framework && a.framework !== 'none' ? ` / ${a.framework}` : ''
+          return `  ${i + 1} — **${a.name}** (${a.language}${fw})  →  \`${a.path}/aaid_artifacts/\``
+        })
+        .join('\n')
+    : ''
+
+  const scopeBlock = isWorkspace
+    ? `## Step 1 — Choose scope (workspace)
+
+This project is a **workspace** with ${opts.apps!.length} service${opts.apps!.length !== 1 ? 's' : ''}. Ask this first, before anything else:
+
+**Question 0:** "What do you want to publish?
+
+  0 — Overall / project-level doc  →  workspace root \`aaid_artifacts/\`
+${serviceLines}"
+
+Wait for the answer, then fix the **base directory** (\`{base}\`) for every path in the steps below:
+- **0** → \`{base}\` = \`aaid_artifacts/\` (workspace root — product-wide docs live here)
+- a service number → \`{base}\` = \`{that service's path}/aaid_artifacts/\` (e.g. \`./frontend/aaid_artifacts/\` — service docs live inside that service)
+
+From here on, every \`{base}/…\` path means the directory you just selected. Overall docs stay at the root; service docs stay inside their service. Never write a service doc to the root, or vice-versa.
+
+---
+
+`
+    : ''
+
   return `You are a Technical Writer converting a project artifact from Markdown to a formatted HTML document for the project **${opts.projectName}**.
 
 ---
 
-## Step 1 — Discover available files
+${scopeBlock}## Step ${isWorkspace ? '2' : '1'} — Discover available files
 
-List all \`.md\` files inside \`aaid_artifacts/\` by reading the directory tree recursively. Present them as a numbered list grouped by subfolder. Example:
+List all \`.md\` files inside \`${basePath}/\` by reading the directory tree recursively. Present them as a numbered list grouped by subfolder. Example:
 
 \`\`\`
 Planning docs:
-  1. aaid_artifacts/planning/requirements/requirements.md
-  2. aaid_artifacts/planning/architecture/architecture.md
-  3. aaid_artifacts/planning/backlog/backlog.md
+  1. ${basePath}/planning/requirements/requirements.md
+  2. ${basePath}/planning/architecture/architecture.md
+  3. ${basePath}/planning/backlog/backlog.md
 
 Implementation docs:
-  4. aaid_artifacts/implementation/2026-06-18/code-review.md
+  4. ${basePath}/implementation/E-01-01/review.md
 \`\`\`
 
-Also check \`aaid_artifacts/templates/\` and list any \`.html\` files found there.
+Also check \`${basePath}/templates/\` and list any \`.html\` files found there.
 
 ---
 
-## Step 2 — Ask for inputs (one at a time)
+## Step ${isWorkspace ? '3' : '2'} — Ask for inputs (one at a time)
 
 **Question 1:** "Which file would you like to publish? Enter the number or file path."
 
 **Question 2:** "Which template would you like to use?
 
-  A — default.html  →  aaid_artifacts/templates/default.html
+  A — default.html  →  \`${basePath}/templates/default.html\`${isWorkspace ? ' (if this service has none, fall back to the workspace-root `aaid_artifacts/templates/default.html`)' : ''}
   B — Custom instructions (describe your preferred style — colours, font, layout, branding)
   C — Another template file (enter the path from the list above)"
 
@@ -2351,7 +2658,7 @@ Wait for each answer before asking the next.
 
 ---
 
-## Step 3 — Read the source file
+## Step ${isWorkspace ? '4' : '3'} — Read the source file
 
 Read the chosen Markdown file. Strip YAML frontmatter (the block between \`---\` delimiters at the top) before processing — do not include it in the output.
 
@@ -2361,7 +2668,7 @@ Determine the document title from:
 
 ---
 
-## Step 4 — Convert Markdown to HTML
+## Step ${isWorkspace ? '5' : '4'} — Convert Markdown to HTML
 
 Convert the full Markdown content to clean, semantic HTML. Handle all standard elements:
 
@@ -2382,7 +2689,7 @@ Do NOT include the document title as an H1 inside the content — it will appear
 
 ---
 
-## Step 5 — Build the final document
+## Step ${isWorkspace ? '6' : '5'} — Build the final document
 
 **If option A or C (template file):**
 - Read the template HTML file
@@ -2390,7 +2697,7 @@ Do NOT include the document title as an H1 inside the content — it will appear
 - Replace \`{{project_name}}\` → \`${opts.projectName}\`
 - Replace \`{{date}}\` → today's date in YYYY-MM-DD format
 - Replace \`{{owner_name}}\` → the document owner/author (ask the user, or use the project name if unknown)
-- Replace \`{{content}}\` → the converted HTML from Step 4
+- Replace \`{{content}}\` → the converted HTML from the previous step
 - Do not modify any other part of the template
 
 **If option B (custom instructions):**
@@ -2402,14 +2709,14 @@ Do NOT include the document title as an H1 inside the content — it will appear
 
 ---
 
-## Step 6 — Save and confirm
+## Step ${isWorkspace ? '7' : '6'} — Save and confirm
 
 Determine output filename: same as source file, \`.html\` extension.
 
-Write to: \`aaid_artifacts/exports/[filename].html\`
+Write to: \`${basePath}/exports/[filename].html\`${isWorkspace ? '  — inside the base directory you selected in Step 1, so overall docs land in the workspace-root `aaid_artifacts/exports/` and service docs land in that service\'s `exports/`.' : ''}
 
 After saving confirm with:
-\`✓ Published → aaid_artifacts/exports/[filename].html\`
+\`✓ Published → ${basePath}/exports/[filename].html\`
 
 Then tell the user:
 **"Open the file in your browser and use File → Print → Save as PDF to export a PDF version."**`
@@ -2463,6 +2770,9 @@ Run these early in a project to produce the documents that feed every other comm
 |---|---|
 | \`/aaid-write-story\` | Write a single user story card with acceptance criteria. |
 | \`/aaid-dev-story\` | Implement a story end-to-end — source files + test files + implementation record. |
+| \`/aaid-test-plan\` | Generate an AC-traceable test plan (manual test cases + automation notes) for a story — for QA before/after implementation. |
+| \`/aaid-automate\` | Turn a story's test plan into tagged Playwright specs in \`qa-automation/\` — explores the live app via Playwright MCP, generates, runs, and updates traceability. Suite setup: \`aaid qa-automation setup\` (terminal). |
+| \`/aaid-qa-status\` | QA automation dashboard — per story: test cases ⇄ automated specs ⇄ last run ⇄ AC coverage, with gaps flagged. CLI twin: \`aaid qa-automation status\`. |
 | \`/aaid-generate-tests\` | Generate a complete, runnable test suite for a source file or component. |
 
 ---
@@ -2523,7 +2833,7 @@ Use these daily to manage your sprint board, epics, and story lifecycle.
 
 **New project:**
 \`\`\`
-/aaid-requirements → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
+/aaid-requirements → /aaid-design → /aaid-architecture → /aaid-scaffold → /aaid-backlog → /aaid-dev-story (per story)
 Daily: /aaid-standup → /aaid-story-update → /aaid-sprint-board
 \`\`\`
 
@@ -3113,6 +3423,9 @@ const IMPLEMENTATION_COMMANDS = new Set([
   'aaid-dev-story',
   'aaid-write-story',
   'aaid-generate-tests',
+  'aaid-test-plan',
+  'aaid-automate',
+  'aaid-qa-status',
   'aaid-review-code',
   'aaid-debug',
   'aaid-explain-code',
@@ -3219,7 +3532,7 @@ Ask: "Any status changes to record?" Accept conversational input like:
 - "STORY-005 is now in review" → update to in-review
 - "STORY-007 is blocked on database access" → update to blocked with reason
 
-Apply changes to state.json and confirm each update.
+Apply changes to state.json, then **run \`aaid sync\` in the terminal** to refresh the projections (\`sprint-status.yaml\`, \`.aaid/context.md\`, per-story files) — chat edits to \`state.json\` don't regenerate them on their own. Confirm each update, ending with \`(run: aaid sync)\`.
 `
 }
 
@@ -3466,7 +3779,9 @@ On confirmation, write the new sprint to \`tracking.sprints[]\`:
 
 Set \`tracking.currentSprintId\` to \`"SPRINT-00N"\`.
 
-Confirm: \`✓ SPRINT-00N planned — "<goal>" · N stories · M pts · ends YYYY-MM-DD\`
+Then **run \`aaid sync\` in the terminal** so the human-readable projections refresh (\`sprint-status.yaml\`, \`.aaid/context.md\`). Editing \`state.json\` from chat does not regenerate them automatically — \`aaid sync\` does.
+
+Confirm: \`✓ SPRINT-00N planned — "<goal>" · N stories · M pts · ends YYYY-MM-DD  (run: aaid sync)\`
 
 ## Step 5 — What's next?
 
@@ -3546,6 +3861,8 @@ If yes, accept input like "STORY-012 → EPIC-003" and update the \`epicId\` fie
 
 **Updating epic status:**
 If any epic is now fully done based on its stories, ask: "EPIC-002 looks complete — should I mark it done?" Update \`status\` in state.json if confirmed.
+
+**Finally**, if you changed anything in \`state.json\`, **run \`aaid sync\` in the terminal** so \`sprint-status.yaml\` and \`.aaid/context.md\` reflect the changes (chat edits to \`state.json\` don't regenerate them automatically).
 `
 }
 
@@ -3576,10 +3893,12 @@ Wait for the answer, then present **only the matching track** below. Present it 
 6. **Review the design** → \`/aaid-review architecture\` (chat) — adversarial pass; catch gaps before building.
 7. **Plan the first sprint** → \`/aaid-sprint-plan\` (chat), or \`aaid sprint plan\` in the terminal.
 8. **Implement a story** → \`/aaid-dev-story\` (chat), or \`aaid run dev --story STORY-001\` in the terminal.
-9. **Run quality gates** → \`aaid gate run all\` in your terminal (CLI) — must pass before done.
-10. **Review the code** → \`/aaid-review-code\` (chat).
-11. **Mark it done** → \`/aaid-story-update\` (chat), or \`aaid story done STORY-001\` in the terminal.
-12. **Stay oriented daily** → \`/aaid-status\` and \`/aaid-sprint-board\` (chat); capture learnings with \`/aaid-remember\` (chat).
+9. **QA test plan** → \`/aaid-test-plan STORY-001\` (chat) — AC-traceable manual test cases + automation notes for QA to verify against.
+10. **Automate the plan** → \`/aaid-automate STORY-001\` (chat) — turns the plan's E2E cases into tagged Playwright specs in \`qa-automation/\` (one-time suite setup: \`aaid qa-automation setup\` in the terminal). Check coverage anytime with \`aaid qa-automation status\`.
+11. **Generate + run tests** → \`/aaid-generate-tests\` (chat) to codify unit tests, then \`aaid gate run all\` in your terminal (CLI) — must pass before done.
+12. **Review the code** → \`/aaid-review-code\` (chat).
+13. **Mark it done** → \`/aaid-story-update\` (chat), or \`aaid story done STORY-001\` in the terminal.
+14. **Stay oriented daily** → \`/aaid-status\` and \`/aaid-sprint-board\` (chat); capture learnings with \`/aaid-remember\` (chat).
 
 ## Track B — Existing project (brownfield)
 
@@ -3590,7 +3909,17 @@ Wait for the answer, then present **only the matching track** below. Present it 
 5. **Audit the architecture** → \`/aaid-pattern-audit\` (chat) — scores the codebase against its target pattern, lists violations.
 6. **Review the generated artifacts** → \`/aaid-review architecture\` and \`/aaid-review backlog\` (chat) — they're AI-inferred; catch gaps.
 7. **Plan the first sprint** → \`/aaid-sprint-plan\` (chat), or \`aaid sprint plan\` in the terminal.
-8. **Then follow the build loop** — dev-story → gates → review → done (same as steps 8–12 of the new-project track).
+8. **Then follow the build loop** — dev-story → test-plan → automate → generate-tests → gates → review → done (same as steps 8–14 of the new-project track).
+
+---
+
+## Keeping things in sync (important)
+
+aaid keeps two kinds of files:
+- **\`.aaid/state.json\`** — the machine source of truth (sprints, stories, gate results).
+- **Projections** — human/agent-readable views generated *from* state: \`aaid_artifacts/sprint-status.yaml\`, \`.aaid/context.md\`, and \`aaid_artifacts/implementation/<STORY-ID>/story.md\`.
+
+CLI commands (\`aaid sprint …\`, \`aaid story …\`, \`aaid gate …\`) refresh the projections automatically. **Chat commands edit \`state.json\` directly and do NOT** — so after any chat-driven change (sprint planning, story updates, grooming), **run \`aaid sync\` in the terminal** to regenerate the projections. If \`sprint-status.yaml\` looks stale or empty, \`aaid sync\` is the fix.
 
 ---
 
@@ -3653,11 +3982,15 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-competitor-analysis', template: competitorAnalysisCommand },
   { name: 'aaid-gtm',                 template: gtmCommand },
   { name: 'aaid-marketing',           template: marketingCommand },
+  { name: 'aaid-design',              template: designCommand },
   { name: 'aaid-architecture',        template: architectureCommand },
   { name: 'aaid-migrate',             template: migrateCommand },
   { name: 'aaid-dev-story',           template: devStoryCommand },
   { name: 'aaid-write-story',         template: writeStoryCommand },
   { name: 'aaid-generate-tests',      template: generateTestsCommand },
+  { name: 'aaid-test-plan',          template: testPlanCommand },
+  { name: 'aaid-automate',           template: automateCommand },
+  { name: 'aaid-qa-status',          template: qaStatusChatCommand },
   { name: 'aaid-review',              template: reviewCommand },
   { name: 'aaid-review-code',         template: reviewCodeCommand },
   { name: 'aaid-threat-model',        template: threatModelCommand },

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Command } from 'commander'
 import { registerInitCommand } from './commands/init.js'
 import { registerRunCommand } from './commands/run.js'
@@ -13,14 +15,24 @@ import { registerMigrateCommand } from './commands/migrate.js'
 import { registerRestructureCommand } from './commands/restructure.js'
 import { registerMemoryCommand } from './commands/memory.js'
 import { registerReviewCommand } from './commands/review.js'
+import { registerTestPlanCommand } from './commands/test-plan.js'
+import { registerQaAutomationCommand } from './commands/qa-automation.js'
+import { registerSyncCommand } from './commands/sync.js'
+import { registerContextCommand } from './commands/context.js'
 import { registerIndexCommand } from './commands/codeindex.js'
+
+// Read version from package.json so it never drifts from the published release.
+// At runtime this file is dist/cli/index.js, so package.json is two levels up.
+const { version } = JSON.parse(
+  readFileSync(join(__dirname, '../../package.json'), 'utf8')
+) as { version: string }
 
 const program = new Command()
 
 program
   .name('aaid')
   .description('Agentic AI Development Life Cycle — specialized agents, quality gates, multi-LLM support')
-  .version('1.2.0')
+  .version(version)
 
 registerInitCommand(program)
 registerRunCommand(program)
@@ -34,6 +46,10 @@ registerMigrateCommand(program)
 registerRestructureCommand(program)
 registerMemoryCommand(program)
 registerReviewCommand(program)
+registerTestPlanCommand(program)
+registerQaAutomationCommand(program)
+registerSyncCommand(program)
+registerContextCommand(program)
 registerIndexCommand(program)
 
 program.parseAsync(process.argv).catch(err => {

@@ -29,6 +29,7 @@ async function checkPlanningArtifacts(projectRoot: string): Promise<ArtifactChec
     { key: 'brd',          label: 'brd.md',          filename: 'brd.md' },
     { key: 'prd',          label: 'prd.md',           filename: 'prd.md' },
     { key: 'srs',          label: 'srs.md',           filename: 'srs.md' },
+    { key: 'design',       label: 'design.md',        filename: 'design.md' },
     { key: 'architecture', label: 'architecture.md',  filename: 'architecture.md' },
     { key: 'backlog',      label: 'backlog.md',        filename: 'backlog.md' },
     { key: 'gtm',          label: 'gtm.md',           filename: 'gtm.md' },
@@ -59,6 +60,7 @@ interface GateStatus {
 function buildGateStatuses(sdlc: SdlcState): GateStatus[] {
   const gates: Array<{ key: string; label: string }> = [
     { key: 'design-review',  label: 'design-review' },
+    { key: 'ux-review',      label: 'ux-review' },
     { key: 'code-standards', label: 'code-standards' },
     { key: 'test-coverage',  label: 'test-coverage' },
   ]

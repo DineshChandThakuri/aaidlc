@@ -10,6 +10,7 @@ import { logger } from '../../core/logger.js'
 import { printWorkflowHint } from '../../core/next-steps.js'
 import { isWorkspace, getApp } from '../../types/config.types.js'
 import { DesignReviewGate } from '../../gates/design-review.gate.js'
+import { UxReviewGate } from '../../gates/ux-review.gate.js'
 import { CodeStandardsGate } from '../../gates/code-standards.gate.js'
 import { TestCoverageGate } from '../../gates/test-coverage.gate.js'
 import { SecurityScanGate } from '../../gates/security-scan.gate.js'
@@ -19,7 +20,7 @@ import type { GateBypass } from '../../types/agent.types.js'
 // Valid gate names
 // ---------------------------------------------------------------------------
 
-const GATE_NAMES = ['design-review', 'code-standards', 'test-coverage', 'security-scan'] as const
+const GATE_NAMES = ['design-review', 'ux-review', 'code-standards', 'test-coverage', 'security-scan'] as const
 type GateName = typeof GATE_NAMES[number] | 'all'
 
 // ---------------------------------------------------------------------------
@@ -30,6 +31,7 @@ async function buildRunner(coordinator: StateCoordinator): Promise<GateRunner> {
   await coordinator.load()
   const runner = new GateRunner()
   runner.register(new DesignReviewGate())
+  runner.register(new UxReviewGate())
   runner.register(new CodeStandardsGate())
   runner.register(new TestCoverageGate())
   runner.register(new SecurityScanGate())
@@ -49,7 +51,7 @@ export function registerGateCommand(program: Command): void {
   // ── gate run <name> ────────────────────────────────────────────────────────
   gateCmd
     .command('run <name>')
-    .description('Run a quality gate: design-review | code-standards | test-coverage | security-scan | all')
+    .description('Run a quality gate: design-review | ux-review | code-standards | test-coverage | security-scan | all')
     .option('--staged', 'Scan only git-staged files (used by pre-commit hook; only code-standards and security-scan support this)')
     .option('--app <name>', 'Target a specific app/service in workspace mode (scopes file scanning and language rules)')
     .action(async (name: string, opts: { staged?: boolean; app?: string }) => {

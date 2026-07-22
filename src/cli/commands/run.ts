@@ -10,6 +10,7 @@ import { createAIClient } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import { printWorkflowHint } from '../../core/next-steps.js'
 import { PmAgent } from '../../agents/pm/pm.agent.js'
+import { DesignerAgent } from '../../agents/designer.agent.js'
 import { ArchitectAgent } from '../../agents/architect.agent.js'
 import { DevAgent } from '../../agents/dev.agent.js'
 import { QaAgent } from '../../agents/qa.agent.js'
@@ -55,6 +56,7 @@ function buildAgent(
 
   switch (name) {
     case 'pm':        return new PmAgent(config, aiClient, contextManager)
+    case 'designer':  return new DesignerAgent(config, aiClient, contextManager)
     case 'architect': return new ArchitectAgent(config, aiClient, contextManager)
     case 'dev':       return new DevAgent(config, aiClient, contextManager)
     case 'qa':        return new QaAgent(config, aiClient, contextManager)
@@ -64,7 +66,7 @@ function buildAgent(
     case 'devops':    return new DevopsAgent(config, aiClient, contextManager)
     default:
       throw new Error(
-        `Unknown agent: "${name}". Valid agents: pm, architect, dev, qa, security, reviewer, docs, devops`
+        `Unknown agent: "${name}". Valid agents: pm, designer, architect, dev, qa, security, reviewer, docs, devops`
       )
   }
 }
@@ -209,6 +211,7 @@ async function runAgent(
   const agent = buildAgent(agentName, config, contextManager)
 
   const phaseMap: Record<string, import('../../types/agent.types.js').SDLCPhase> = {
+    designer:  'design',
     architect: 'architecture',
     dev:       'development',
     qa:        'testing',
@@ -236,7 +239,8 @@ async function runAgent(
 
   logger.success(`Agent "${agentName}" complete`)
 
-  const hintKey = agentName === 'architect' ? 'architect'
+  const hintKey = agentName === 'designer'  ? 'designer'
+    : agentName === 'architect' ? 'architect'
     : agentName === 'qa'      ? 'run-qa'
     : agentName === 'security'? 'run-security'
     : agentName === 'devops'  ? 'run-devops'
@@ -251,7 +255,7 @@ async function runAgent(
 export function registerRunCommand(program: Command): void {
   program
     .command('run <agent>')
-    .description('Run an SDLC agent (pm | architect | dev | qa | security | reviewer | docs | devops)')
+    .description('Run an SDLC agent (pm | designer | architect | dev | qa | security | reviewer | docs | devops)')
     .option('-t, --task <task>', 'PM task to run (requirements | competitor-analysis | brd | prd | srs | backlog | gtm | project-plan)')
     .option('-s, --story <storyId>', 'Story ID to implement (dev agent only, e.g. STORY-003)')
     .option('--product <description>', 'Product description for competitor-analysis / gtm tasks')

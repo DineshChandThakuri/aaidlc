@@ -48,13 +48,14 @@ export class ContextManager {
   private relevantPhasesFor(agentName: string): SDLCPhase[] {
     const map: Record<string, SDLCPhase[]> = {
       pm:         [],
-      architect:  ['requirements', 'competitor-analysis', 'gtm'],
-      dev:        ['requirements', 'architecture'],
-      qa:         ['requirements', 'architecture', 'development'],
+      designer:   ['requirements', 'competitor-analysis', 'gtm'],
+      architect:  ['requirements', 'competitor-analysis', 'gtm', 'design'],
+      dev:        ['requirements', 'design', 'architecture'],
+      qa:         ['requirements', 'design', 'architecture', 'development'],
       security:   ['requirements', 'architecture', 'development'],
-      reviewer:   ['requirements', 'architecture', 'development', 'testing'],
+      reviewer:   ['requirements', 'design', 'architecture', 'development', 'testing'],
       devops:     ['requirements', 'architecture'],
-      docs:       ['requirements', 'architecture', 'development', 'testing', 'security', 'review'],
+      docs:       ['requirements', 'design', 'architecture', 'development', 'testing', 'security', 'review'],
     }
     return map[agentName] ?? []
   }

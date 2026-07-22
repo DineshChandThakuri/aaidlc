@@ -213,6 +213,7 @@ ${patterns || '    - clean-architecture'}
 agents:
   enabled:
     - pm
+    - designer
     - architect
     - dev
     - qa
@@ -233,6 +234,10 @@ gates:
     enabled: true
     blocking: true
     require_adr: true
+  ux_review:
+    enabled: true
+    blocking: true
+    require_accessibility: true
   code_standards:
     enabled: true
     blocking: true
@@ -420,6 +425,7 @@ ${patterns || '    - clean-architecture'}
 agents:
   enabled:
     - pm
+    - designer
     - architect
     - dev
     - qa
@@ -440,6 +446,10 @@ gates:
     enabled: true
     blocking: true
     require_adr: true
+  ux_review:
+    enabled: true
+    blocking: true
+    require_accessibility: true
   code_standards:
     enabled: true
     blocking: true
@@ -473,14 +483,16 @@ function printNextSteps(apiKeyEnv: string): void {
   process.stdout.write(`  CLI mode${keyHint}:\n\n`)
   process.stdout.write(`  1. ${cmd('aaid run pm --task requirements')}\n`)
   process.stdout.write(`     Kick off the PM agent to gather requirements.\n\n`)
-  process.stdout.write(`  2. ${cmd('aaid run architect')}\n`)
+  process.stdout.write(`  2. ${cmd('aaid run designer')}\n`)
+  process.stdout.write(`     Produce the UX/UI design spec (screens, states, design system, a11y).\n\n`)
+  process.stdout.write(`  3. ${cmd('aaid run architect')}\n`)
   process.stdout.write(`     Generate the architecture document and ADRs.\n\n`)
-  process.stdout.write(`  3. ${cmd('aaid status')}\n`)
+  process.stdout.write(`  4. ${cmd('aaid status')}\n`)
   process.stdout.write(`     View your project phase and artifact status.\n\n`)
   process.stdout.write(`  Chat mode (Claude Code / Pro subscription — no API key needed):\n\n`)
   process.stdout.write(`  Planning:  ${slash('/aaid-requirements')}  ${slash('/aaid-brd')}  ${slash('/aaid-prd')}  ${slash('/aaid-backlog')}\n`)
   process.stdout.write(`             ${slash('/aaid-competitor-analysis')}  ${slash('/aaid-gtm')}\n`)
-  process.stdout.write(`  Design:    ${slash('/aaid-architecture')}\n`)
+  process.stdout.write(`  Design:    ${slash('/aaid-design')}  ${slash('/aaid-architecture')}\n`)
   process.stdout.write(`  Dev:       ${slash('/aaid-write-story')}  ${slash('/aaid-dev-story')}\n`)
   process.stdout.write(`  Quality:   ${slash('/aaid-generate-tests')}  ${slash('/aaid-review-code')}  ${slash('/aaid-threat-model')}\n`)
   process.stdout.write(`  Infra:     ${slash('/aaid-devops')}\n`)

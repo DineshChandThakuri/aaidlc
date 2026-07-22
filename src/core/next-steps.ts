@@ -70,7 +70,8 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
     heading: 'SRS generated',
     hints: [
       { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
-      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+      { label: 'Design (CLI)',      cmd: 'aaid run designer', note: 'UX/UI spec before architecture' },
+      { label: 'Design (chat)',     cmd: '/aaid-design',      note: 'Claude Code / Copilot' },
     ],
   }),
 
@@ -78,8 +79,8 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
     heading: 'backlog generated — all stories in sprint-status.yaml',
     hints: [
       { label: 'Review backlog',    cmd: 'aaid review backlog',   note: 'or /aaid-review backlog in chat' },
-      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
-      { label: 'Architecture (chat)',cmd: '/aaid-architecture',   note: 'Claude Code / Copilot' },
+      { label: 'Design (CLI)',      cmd: 'aaid run designer',     note: 'UX/UI spec before architecture' },
+      { label: 'Design (chat)',     cmd: '/aaid-design',          note: 'Claude Code / Copilot' },
     ],
     tip: 'Open aaid_artifacts/sprint-status.yaml to review all epics and stories',
   }),
@@ -89,8 +90,18 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
     hints: [
       { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog', note: 'if not done yet' },
       { label: 'Backlog (chat)',    cmd: '/aaid-backlog',          note: 'Claude Code / Copilot' },
-      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+      { label: 'Design (CLI)',      cmd: 'aaid run designer',      note: 'UX/UI spec before architecture' },
     ],
+  }),
+
+  'designer': () => ({
+    heading: 'design spec complete — hand off to architecture',
+    hints: [
+      { label: 'Review design',     cmd: 'aaid review design',    note: 'or /aaid-review design in chat' },
+      { label: 'Architecture (CLI)',cmd: 'aaid run architect' },
+      { label: 'Architecture (chat)',cmd: '/aaid-architecture',   note: 'Claude Code / Copilot' },
+    ],
+    tip: 'The architect consumes the design spec — run architecture next, then plan a sprint',
   }),
 
   'pm-project-plan': () => ({
@@ -212,6 +223,28 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
       { label: 'Defer instead',     cmd: `aaid sprint defer ${meta.storyId ?? 'STORY-ID'} "reason"` },
     ],
     tip: 'Fix the blocker then run `aaid story start` to resume',
+  }),
+
+  // ── QA automation ──────────────────────────────────────────────────────────
+
+  'test-plan': (meta) => ({
+    heading: `${meta.storyId ?? 'story'} test plan ready — automate or execute`,
+    hints: [
+      { label: 'Automate (chat)',   cmd: `/aaid-automate ${meta.storyId ?? 'STORY-ID'}`, note: 'turns E2E cases into tagged Playwright specs' },
+      { label: 'QA dashboard',      cmd: 'aaid qa-automation status' },
+      { label: 'Unit tests (chat)', cmd: '/aaid-generate-tests' },
+    ],
+    tip: 'No automation suite yet? Run `aaid qa-automation setup` once',
+  }),
+
+  'qa-setup': () => ({
+    heading: 'QA automation suite ready',
+    hints: [
+      { label: 'Automate a story',  cmd: '/aaid-automate STORY-ID', note: 'Claude Code / Copilot' },
+      { label: 'Run smoke suite',   cmd: 'aaid qa-automation run --smoke' },
+      { label: 'QA dashboard',      cmd: 'aaid qa-automation status' },
+    ],
+    tip: 'Start your app, copy .env.example → .env with your BASE_URL, then automate your first story',
   }),
 
   // ── DevOps ─────────────────────────────────────────────────────────────────
