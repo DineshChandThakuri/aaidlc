@@ -10,6 +10,10 @@ import { StateCoordinator } from '../../core/state-coordinator.js'
 import { generateClaudeCommands, generateCopilotCommands } from '../../core/command-generator.js'
 import { writeLiveContext } from '../../core/context-writer.js'
 import { loadConfig } from '../../core/config-loader.js'
+import { setEnvVarHint, validateApiKeyEnv, cloudSyncWarning } from '../../core/api-key.js'
+import { installAttributionHook } from '../../core/attribution-hook.js'
+import { installAgentHook } from '../../core/agent-hook.js'
+import { LEDGER_GITIGNORE } from '../../core/agent-writes.js'
 import { logger } from '../../core/logger.js'
 import type { LanguageType, FrameworkType, DesignPattern, AIProvider, WorkspaceApp } from '../../types/config.types.js'
 
@@ -198,7 +202,13 @@ function buildWorkspaceConfigYaml(answers: InitAnswers, apps: WorkspaceApp[]): s
     .join('\n')
 
   const patterns = answers.patterns.map(p => `    - ${p}`).join('\n')
-  const apiKeyLine = answers.apiKeyEnv ? `\n  api_key_env: "${answers.apiKeyEnv}"` : ''
+  // Emitted with a comment: this is the one field where pasting the key instead of
+  // a variable name would put a live credential into a tracked file.
+  const apiKeyLine = answers.apiKeyEnv
+    ? `\n  # NAME of the env var holding your API key — never the key itself.` +
+      `\n  # Alternative: api_key_command: "op read op://Vault/key" (secret manager).` +
+      `\n  api_key_env: "${answers.apiKeyEnv}"`
+    : ''
   const baseUrlLine = answers.baseUrl ? `\n  base_url: "${answers.baseUrl}"` : ''
 
   return `workspace: true
@@ -397,23 +407,45 @@ async function installPreCommitHook(projectRoot: string, apps?: WorkspaceApp[]):
 
 async function ensureGitignore(projectRoot: string): Promise<void> {
   const gitignorePath = path.join(projectRoot, '.gitignore')
-  const entry = '.aaid/state.json'
+  // `.env` is listed even though aaid never creates one — a developer who writes
+  // it by hand should be covered before their next commit, not after.
+  const entries = [
+    '.aaid/state.json',
+    // Local evidence for chat-mode attribution, like state.json. The commit
+    // trailer is the durable record; this is only the input to it.
+    LEDGER_GITIGNORE,
+    '.env',
+    '.env.*',
+  ]
 
-  if (await fs.pathExists(gitignorePath)) {
-    const content = await fs.readFile(gitignorePath, 'utf8')
-    if (!content.includes(entry)) {
-      await fs.appendFile(gitignorePath, `\n${entry}\n`)
-      logger.info(`Added ${entry} to .gitignore`)
-    }
-  } else {
-    await fs.writeFile(gitignorePath, `${entry}\n`)
-    logger.info(`Created .gitignore with ${entry}`)
+  const existing = (await fs.pathExists(gitignorePath))
+    ? await fs.readFile(gitignorePath, 'utf8')
+    : null
+
+  const present = new Set((existing ?? '').split(/\r?\n/).map(l => l.trim()))
+  const missing = entries.filter(e => !present.has(e))
+  if (missing.length === 0) return
+
+  if (existing === null) {
+    await fs.writeFile(gitignorePath, `${missing.join('\n')}\n`)
+    logger.info(`Created .gitignore with ${missing.join(', ')}`)
+    return
   }
+
+  const separator = existing.endsWith('\n') || existing === '' ? '' : '\n'
+  await fs.appendFile(gitignorePath, `${separator}${missing.join('\n')}\n`)
+  logger.info(`Added ${missing.join(', ')} to .gitignore`)
 }
 
 function buildConfigYaml(answers: InitAnswers): string {
   const patterns = answers.patterns.map(p => `    - ${p}`).join('\n')
-  const apiKeyLine = answers.apiKeyEnv ? `\n  api_key_env: "${answers.apiKeyEnv}"` : ''
+  // Emitted with a comment: this is the one field where pasting the key instead of
+  // a variable name would put a live credential into a tracked file.
+  const apiKeyLine = answers.apiKeyEnv
+    ? `\n  # NAME of the env var holding your API key — never the key itself.` +
+      `\n  # Alternative: api_key_command: "op read op://Vault/key" (secret manager).` +
+      `\n  api_key_env: "${answers.apiKeyEnv}"`
+    : ''
   const baseUrlLine = answers.baseUrl ? `\n  base_url: "${answers.baseUrl}"` : ''
   return `project:
   name: "${answers.projectName}"
@@ -470,11 +502,51 @@ gates:
 `
 }
 
+function printApiKeySetup(apiKeyEnv: string, provider: AIProvider, projectRoot: string): void {
+  if (!apiKeyEnv) return
+
+  const box = chalk.bold.cyan
+  const cmd = chalk.bold.green
+  const warn = chalk.bold.yellow
+
+  process.stdout.write('\n')
+  process.stdout.write(box('─'.repeat(60)) + '\n')
+  process.stdout.write(box('  Where to put your API key') + '\n')
+  process.stdout.write(box('─'.repeat(60)) + '\n\n')
+  process.stdout.write(
+    `  ${chalk.dim(`aaid.config.yaml records only the variable NAME (${apiKeyEnv}).`)}\n` +
+    `  ${chalk.dim('The key itself is read at run time and never written to disk by aaid.')}\n\n`
+  )
+  process.stdout.write(`  ${chalk.bold('Option 1')} — environment variable (recommended):\n\n`)
+  process.stdout.write(`    ${cmd(setEnvVarHint(apiKeyEnv))}\n\n`)
+  process.stdout.write(
+    `    ${chalk.dim('Reopen your terminal afterwards. For the current session only:')}\n` +
+    `    ${chalk.dim(process.platform === 'win32'
+      ? `$env:${apiKeyEnv} = '<your-key>'`
+      : `export ${apiKeyEnv}='<your-key>'`)}\n\n`
+  )
+  process.stdout.write(`  ${chalk.bold('Option 2')} — secret manager, nothing on disk:\n\n`)
+  process.stdout.write(`    ${chalk.dim('in aaid.config.yaml under agents:')}\n`)
+  process.stdout.write(`    ${cmd(`api_key_command: "op read op://Vault/${provider}/credential"`)}\n\n`)
+  process.stdout.write(
+    `    ${chalk.dim('Any command that prints the key works — 1Password, Vault,')}\n` +
+    `    ${chalk.dim('az keyvault, aws secretsmanager, gcloud secrets.')}\n\n`
+  )
+  process.stdout.write(`  ${chalk.bold('Option 3')} — ${apiKeyEnv}=<key> in a .env beside aaid.config.yaml.\n`)
+  process.stdout.write(`    ${chalk.dim('Already gitignored. aaid reads it but never creates or writes it.')}\n\n`)
+
+  const cloudWarning = cloudSyncWarning(projectRoot)
+  if (cloudWarning) {
+    process.stdout.write(`  ${warn('⚠')} ${warn(cloudWarning)}\n`)
+    process.stdout.write(`    ${chalk.dim('Prefer option 1 or 2 here.')}\n\n`)
+  }
+}
+
 function printNextSteps(apiKeyEnv: string): void {
   const box = chalk.bold.cyan
   const cmd = chalk.bold.green
   const slash = chalk.bold.magenta
-  const keyHint = apiKeyEnv ? ` (requires ${apiKeyEnv})` : ''
+  const keyHint = apiKeyEnv ? ` (needs ${apiKeyEnv} — see above)` : ''
 
   process.stdout.write('\n')
   process.stdout.write(box('─'.repeat(60)) + '\n')
@@ -538,6 +610,19 @@ export function registerInitCommand(program: Command): void {
               : `Pre-commit hook installed (workspace-aware, ${hookApps.length} app${hookApps.length !== 1 ? 's' : ''})`
             : 'Pre-commit hook installed (.git/hooks/pre-commit)'
           spinner.succeed(desc)
+
+          // Attribution rides along with the consent just given for hooks.
+          // Automatic stamping is what keeps coverage complete — a metric that
+          // only counts commits made through `aaid commit` is a wrong
+          // percentage, not a partial one.
+          const attributionHooks = await installAttributionHook(projectRoot, hookApps)
+          if (attributionHooks > 0) {
+            spinner.succeed(
+              attributionHooks > 1
+                ? `Commit attribution installed in ${attributionHooks} service repos`
+                : 'Commit attribution installed (.git/hooks/prepare-commit-msg)'
+            )
+          }
           process.stdout.write(
             chalk.dim('  Tip: commit any change in this repo to trigger the hook.\n')
           )
@@ -768,16 +853,20 @@ export function registerInitCommand(program: Command): void {
         {
           type: 'input',
           name: 'apiKeyEnv',
-          message: 'Environment variable for API key:',
+          message:
+            'Name of the environment variable holding your API key (the NAME, not the key):',
           default: (a: Partial<InitAnswers>) => defaultApiKeyEnv(a.provider ?? 'claude'),
           when: (a: Partial<InitAnswers>) => a.provider !== 'openai-compatible',
+          validate: validateApiKeyEnv,
         },
         {
           type: 'input',
           name: 'apiKeyEnv',
-          message: 'Environment variable for API key (leave blank if none needed, e.g. Ollama):',
+          message:
+            'Name of the environment variable holding your API key (the NAME, not the key — blank for Ollama):',
           default: '',
           when: (a: Partial<InitAnswers>) => a.provider === 'openai-compatible',
+          validate: validateApiKeyEnv,
         },
         {
           type: 'input',
@@ -875,6 +964,18 @@ export function registerInitCommand(program: Command): void {
                 : `Pre-commit hook installed (workspace-aware — routes per app)`
               : `Pre-commit hook installed (.git/hooks/pre-commit)`
             spinner.succeed(hookDesc)
+
+            const attributionHooks = await installAttributionHook(
+              projectRoot,
+              isWorkspaceMode ? workspaceApps : undefined,
+            )
+            if (attributionHooks > 0) {
+              spinner.succeed(
+                attributionHooks > 1
+                  ? `Commit attribution installed in ${attributionHooks} service repos`
+                  : 'Commit attribution installed (.git/hooks/prepare-commit-msg)'
+              )
+            }
           } else {
             spinner.warn('No .git directory found — skipping pre-commit hook (not a git repo?)')
           }
@@ -896,6 +997,29 @@ export function registerInitCommand(program: Command): void {
         spinner.succeed(`Generated ${written.length} Claude slash commands in .claude/commands/`)
 
         // ----------------------------------------------------------------
+        // 11. Chat-mode attribution hook (.claude/settings.json)
+        //
+        // Scaffolded alongside the slash commands rather than gated behind the
+        // git-hook prompt: it is a repo file, not a git hook, so it is committed
+        // and every teammate gets it from the clone. Without it, chat work can
+        // only ever be reported by remembering `--level`, and a plain
+        // `git commit` cannot report it at all.
+        // ----------------------------------------------------------------
+        spinner.start('Installing chat attribution hook…')
+        const agentHook = await installAgentHook(projectRoot)
+        if (agentHook === 'installed') {
+          spinner.succeed('Chat attribution hook installed (.claude/settings.json)')
+        } else if (agentHook === 'already-present') {
+          spinner.succeed('Chat attribution hook already present')
+        } else {
+          spinner.warn(
+            agentHook === 'unparseable'
+              ? '.claude/settings.json could not be parsed — left untouched. Add the PostToolUse hook by hand.'
+              : 'Could not write .claude/settings.json — chat edits will not be recorded.'
+          )
+        }
+
+        // ----------------------------------------------------------------
         // Done
         // ----------------------------------------------------------------
         const modeLabel = isWorkspaceMode
@@ -914,6 +1038,7 @@ export function registerInitCommand(program: Command): void {
         const initConfig = await loadConfig()
         void writeLiveContext(projectRoot, initConfig, coordinator)
 
+        printApiKeySetup(answers.apiKeyEnv, answers.provider, projectRoot)
         printNextSteps(answers.apiKeyEnv)
       } catch (err: unknown) {
         spinner.fail('Initialisation failed')

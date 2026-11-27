@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { Command } from 'commander'
 import ora from 'ora'
 import { loadConfig } from '../../core/config-loader.js'
@@ -6,7 +7,7 @@ import { ContextManager } from '../../core/context-manager.js'
 import { ArtifactManager } from '../../core/artifact-manager.js'
 import { TrackingManager } from '../../core/tracking-manager.js'
 import { StoryBridge } from '../../core/story-bridge.js'
-import { createAIClient } from '../../core/ai-client.js'
+import { createAIClient, keySourceFrom } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import { printWorkflowHint } from '../../core/next-steps.js'
 import { PmAgent } from '../../agents/pm/pm.agent.js'
@@ -50,7 +51,7 @@ function buildAgent(
   const aiClient = createAIClient(
     config.agents.ai_provider,
     model,
-    config.agents.api_key_env,
+    keySourceFrom(config.agents),
     config.agents.base_url
   )
 
@@ -87,7 +88,7 @@ async function runPmTask(
   const aiClient = createAIClient(
     config.agents.ai_provider,
     config.agents.model_overrides?.['pm'] ?? config.agents.model,
-    config.agents.api_key_env,
+    keySourceFrom(config.agents),
     config.agents.base_url
   )
   const pmAgent = new PmAgent(config, aiClient, contextManager)
@@ -103,6 +104,8 @@ async function runPmTask(
   logger.agent('pm', task)
   const output = await pmAgent.runTask(task, effectiveEnvelope, artifactManager)
 
+  const written = artifactManager.takeWrittenPaths()
+
   await contextManager.saveContext(
     contextManager.addPhaseResult(envelope, {
       phase: mapTaskToPhase(task),
@@ -110,10 +113,26 @@ async function runPmTask(
       completedAt: new Date().toISOString(),
       output,
       gateResults: [],
+      filesTouched: written,
     })
   )
 
+  // A task that declares an artifact but writes no file is a bug, not a success.
+  // `--task requirements` did exactly that for six releases: it printed
+  // "complete" and left planning/requirements/ absent. Fail loud instead.
+  const declared = pmAgent.listTasks().find(
+    s => s.task === task.toLowerCase() || s.aliases?.includes(task.toLowerCase())
+  )
+  if (declared?.artifactKind && written.length === 0) {
+    logger.error(
+      `PM task "${task}" declares the "${declared.artifactKind}" artifact but wrote no file. ` +
+      `This is a bug in aaid — please report it.`
+    )
+    process.exit(1)
+  }
+
   logger.success(`PM task "${task}" complete`)
+  for (const file of written) process.stdout.write(`  ${file}\n`)
   printWorkflowHint(`pm-${task}`)
 }
 
@@ -127,6 +146,7 @@ function mapTaskToPhase(task: string): import('../../types/agent.types.js').SDLC
     backlog:               'requirements',
     gtm:                   'gtm',
     'project-plan':        'requirements',
+    roadmap:               'requirements',
   }
   return map[task] ?? 'requirements'
 }
@@ -167,7 +187,7 @@ async function runDevStory(
     const aiClient = createAIClient(
       config.agents.ai_provider,
       config.agents.model_overrides?.['dev'] ?? config.agents.model,
-      config.agents.api_key_env,
+      keySourceFrom(config.agents),
       config.agents.base_url
     )
     const devAgent = new DevAgent(config, aiClient, contextManager)
@@ -182,7 +202,8 @@ async function runDevStory(
     spinner.succeed(`Story ${storyId} implemented and moved to in-review`)
     printWorkflowHint('dev-story', { storyId })
 
-    // Persist phase result
+    // Persist phase result, recording which files this run produced so that a
+    // later commit can attribute only the files the agent actually touched.
     await contextManager.saveContext(
       contextManager.addPhaseResult(envelope, {
         phase: 'development',
@@ -190,6 +211,8 @@ async function runDevStory(
         completedAt: new Date().toISOString(),
         output,
         gateResults: [],
+        filesTouched: artifactManager.takeWrittenPaths(),
+        storyId,
       })
     )
   } catch (err: unknown) {
@@ -201,6 +224,21 @@ async function runDevStory(
 // ---------------------------------------------------------------------------
 // Run generic agent
 // ---------------------------------------------------------------------------
+
+/**
+ * Where each non-PM agent's output is written. `dev` is absent deliberately: it
+ * needs a story (`aaid run dev --story <ID>`), which routes to runDevStory and
+ * writes source files plus an implementation record instead of a planning artifact.
+ */
+const AGENT_ARTIFACT_KINDS: Record<string, import('../../types/artifact.types.js').ArtifactKind | undefined> = {
+  designer:  'design',
+  architect: 'architecture',
+  qa:        'test-strategy',
+  security:  'threat-model',
+  reviewer:  'code-review',
+  docs:      'documentation',
+  devops:    'deployment',
+}
 
 async function runAgent(
   agentName: string,
@@ -227,6 +265,18 @@ async function runAgent(
   logger.agent(agentName)
   const output = await agent.run(envelope, instruction)
 
+  // Persist the agent's output as an artifact. Before 1.15.0 this function never
+  // constructed an ArtifactManager at all, so every non-PM agent produced output
+  // that went into state history and nothing else — `aaid run architect` reported
+  // success and left planning/architecture/ empty.
+  const artifactManager = new ArtifactManager(process.cwd())
+  const kind = AGENT_ARTIFACT_KINDS[agentName]
+  let writtenPath: string | null = null
+
+  if (kind) {
+    writtenPath = await artifactManager.writePlanningArtifact(kind, output.content)
+  }
+
   await contextManager.saveContext(
     contextManager.addPhaseResult(envelope, {
       phase,
@@ -234,10 +284,23 @@ async function runAgent(
       completedAt: new Date().toISOString(),
       output,
       gateResults: [],
+      filesTouched: artifactManager.takeWrittenPaths(),
     })
   )
 
-  logger.success(`Agent "${agentName}" complete`)
+  if (writtenPath) {
+    logger.success(`Agent "${agentName}" complete`)
+    process.stdout.write(`  ${path.relative(process.cwd(), writtenPath)}\n`)
+  } else {
+    // No artifact home defined for this agent. Say so rather than printing a bare
+    // success — a silent "complete" that produced no file is how the requirements
+    // bug went unnoticed for six releases.
+    logger.warn(`Agent "${agentName}" produced output, but aaid has no artifact location for it.`)
+    process.stdout.write(
+      '  Output is in .aaid/state.json history only. Use `aaid run dev --story <ID>` for\n' +
+      '  implementation work, or the chat command for this agent.\n'
+    )
+  }
 
   const hintKey = agentName === 'designer'  ? 'designer'
     : agentName === 'architect' ? 'architect'
@@ -256,7 +319,7 @@ export function registerRunCommand(program: Command): void {
   program
     .command('run <agent>')
     .description('Run an SDLC agent (pm | designer | architect | dev | qa | security | reviewer | docs | devops)')
-    .option('-t, --task <task>', 'PM task to run (requirements | competitor-analysis | brd | prd | srs | backlog | gtm | project-plan)')
+    .option('-t, --task <task>', 'PM task to run (requirements | competitor-analysis | brd | prd | srs | backlog | gtm | project-plan | roadmap)')
     .option('-s, --story <storyId>', 'Story ID to implement (dev agent only, e.g. STORY-003)')
     .option('--product <description>', 'Product description for competitor-analysis / gtm tasks')
     .action(async (agentName: string, opts: { task?: string; story?: string; product?: string }) => {

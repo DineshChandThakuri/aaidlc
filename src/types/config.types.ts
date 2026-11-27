@@ -67,13 +67,32 @@ export interface AaidConfig {
     enabled: AgentName[]
     ai_provider: AIProvider
     model: string
+    /** NAME of the environment variable holding the API key — never the key itself. */
     api_key_env?: string
+    /** Command whose stdout is the API key. Used only if `api_key_env` is unset in the environment. */
+    api_key_command?: string
     base_url?: string
     model_overrides?: Partial<Record<AgentName, string>>
   }
   standards: {
     enforce: 'strict' | 'warn' | 'off'
     rules: string[]
+  }
+  /** AI-assistance attribution. See docs/adr/ADR-001-ai-assistance-attribution.md. */
+  attribution?: {
+    enabled: boolean
+    /** Emit Co-Authored-By so the host UI surfaces agent involvement. */
+    coauthor: boolean
+    /** Domain used in the synthetic co-author address. */
+    coauthor_domain?: string
+  }
+  reports?: {
+    /**
+     * Whether per-contributor reports may name people. Aggregate by default:
+     * per-developer AI metrics tend to corrupt the dataset they draw from, and
+     * naming individuals can trigger works-council/GDPR duties in EU engagements.
+     */
+    contributor_identity: 'aggregate' | 'pseudonymous' | 'named'
   }
   gates: {
     maxRetries: number

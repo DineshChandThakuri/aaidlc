@@ -17,7 +17,8 @@ Learn more on the official website: https://aaidlc.com/
 - **Enforced quality gates** — runs real tools (ESLint, coverage, secret scanners) and blocks on failure
 - **Multi-LLM** — Claude, OpenAI, Gemini, or any local model via Ollama
 - **Cross-session memory** — agents record decisions, gotchas, and patterns to `.aaid/memory.md`; that knowledge auto-loads into every future session
-- **37 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
+- **AI-assistance attribution** — every commit records how it was produced (`agent-authored` / `agent-assisted` / `agent-reviewed` / `human`), so `aaid report ai-usage` can show how much of the codebase is AI-assisted *and* whether AI-touched code passes gates as often as hand-written code
+- **42 chat slash commands** for Claude Code · GitHub Copilot prompt files via `aaid init --copilot`
 
 ---
 
@@ -31,6 +32,7 @@ Learn more on the official website: https://aaidlc.com/
 - [Chat Commands — Claude Code](#chat-commands--claude-code)
 - [Chat Commands — GitHub Copilot](#chat-commands--github-copilot)
 - [Configuration](#configuration)
+- [AI-assistance attribution & reporting](#ai-assistance-attribution--reporting)
 - [Quality Gates](#quality-gates)
 - [Supported Stacks](#supported-stacks)
 - [Project Structure](#project-structure)
@@ -103,7 +105,7 @@ Best for: automated pipelines, CI/CD, batch story processing.
 
 ### Mode B — Chat Mode (Claude Code)
 
-Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 37 slash commands appear in your Claude Code chat.
+Uses Claude Code's slash command system. **No API key needed** — works with a Claude Pro subscription. After `aaid init`, 42 slash commands appear in your Claude Code chat.
 
 ```
 /aaid-requirements → /aaid-architecture → /aaid-dev-story
@@ -119,7 +121,7 @@ Generates reusable prompt files for GitHub Copilot Chat. Run once after `aaid in
 aaid init --copilot
 ```
 
-Produces `.github/prompts/aaid-*.prompt.md` (37 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
+Produces `.github/prompts/aaid-*.prompt.md` (42 prompts) and `.github/copilot-instructions.md`. Invoke with `#aaid-requirements`, `#aaid-dev-story`, etc. in Copilot Chat.
 
 > **Coverage note**: Content generation works fully. File auto-save requires a manual copy step — Copilot shows output in chat, you save it to disk.
 
@@ -145,6 +147,32 @@ ollama pull llama3.2
 # During aaid init → OpenAI-compatible → llama3.2 → http://localhost:11434/v1
 ```
 
+### Where your API key goes
+
+`aaid.config.yaml` stores only the **name** of the variable holding your key (`api_key_env`), never the key itself. aaid reads the key at run time and never writes it anywhere. It checks three sources in order:
+
+**1. Environment variable** — recommended.
+```powershell
+# PowerShell, persists for new terminals (reopen the terminal afterwards)
+[Environment]::SetEnvironmentVariable('OPENAI_API_KEY','<your-key>','User')
+```
+```bash
+# macOS / Linux — add to ~/.zshrc or ~/.bashrc
+export OPENAI_API_KEY='<your-key>'
+```
+
+**2. Secret manager** — nothing sensitive on disk. Set `api_key_command` to any command that prints the key; it runs only when the environment variable is unset.
+```yaml
+agents:
+  api_key_env: "OPENAI_API_KEY"
+  api_key_command: "op read op://Vault/openai/credential"
+```
+Works with 1Password (`op`), HashiCorp Vault, `az keyvault secret show`, `aws secretsmanager get-secret-value`, `gcloud secrets versions access`. Best fit when each client project uses a different key. stdin is inherited, so a CLI that prompts for biometric or SSO auth still works.
+
+**3. `.env` beside `aaid.config.yaml`** — `OPENAI_API_KEY=<key>`. `aaid init` adds `.env` to `.gitignore`, and aaid warns if it finds a key in a `.env` that git would commit. aaid reads this file but never creates or writes it, and pulls out only the one variable it needs rather than loading the file into the environment — so subprocesses spawned by gates (eslint, jest, playwright) don't inherit every secret in it.
+
+> **`api_key_env` takes a variable name, not a key.** A key pasted there would be a live credential in a tracked file, so aaid refuses to run until it's corrected. Avoid keeping keys in cloud-synced project folders (OneDrive, Dropbox, iCloud) — a `.env` there is replicated into cloud version history.
+
 ---
 
 ## CLI Reference
@@ -167,6 +195,19 @@ ollama pull llama3.2
 | `aaid migrate` | Brownfield onboarding — scans codebase, generates requirements + architecture + backlog |
 | `aaid restructure` | Sync `aaid_artifacts/` layout with the installed aaidlc version — run after upgrading (`--dry-run` to preview) |
 | `aaid remember "<note>" -t <type>` | Record a learning to `.aaid/memory.md` (`type`: decision \| gotcha \| pattern \| domain \| note) |
+| `aaid commit` | Review the staged set, scan for credentials, confirm, then commit with AI-assistance attribution. `--all`, `--dry-run`, `--level`, `--yes`. No API key |
+| `aaid attribute --install-hook` | Add both attribution hooks to a project that predates them — the git `prepare-commit-msg` hook (per clone) and the Claude Code `PostToolUse` hook in `.claude/settings.json` (travels with the clone) |
+| `aaid note-write` | Records one agent file write to `.aaid/agent-writes.jsonl`, which is how `agent-assisted` is detected. Called by the `PostToolUse` hook — you rarely run it by hand. `--path <file> --print` verifies the wiring. No API key |
+| `aaid report` | Interactive report picker — also prints each report's direct command. No API key |
+| `aaid report ai-usage` | AI-assistance levels, volume and gate-pass correlation from commit trailers — `--since 90d`, `--group-by level\|month\|story\|author`, `--format md\|json\|csv`, `--stdout`. No API key |
+| `aaid report gates` | Latest result per gate plus the bypass audit trail. No API key |
+| `aaid report exec` | One-page status summary — scope, sprint, quality, AI assistance, risks. Composes the others. No API key |
+| `aaid report sprint` | Active sprint: goal, stories by status, points burned, blockers. `--sprint <id>` for a past one. No API key |
+| `aaid report backlog` | Stories grouped by epic, with unestimated work called out. No API key |
+| `aaid report velocity` | Delivered points per completed sprint; says so when there are too few to read a trend. No API key |
+| `aaid report flow` | Story cycle time — median, 85th percentile, and what is in flight. No API key |
+| `aaid report contributors` | Commit activity joined to AI attribution (aggregate unless opted in). No API key |
+| `aaid pr` | Open a pull/merge request whose description carries the branch's attribution — survives a squash-merge that discards commit trailers. `--push`, `--update`, `--base`, `--draft`, `--dry-run`, `--no-labels`. Detects GitHub / GitLab / Azure DevOps / Bitbucket |
 | `aaid memory` | Show accumulated project memory |
 | `aaid index` | Build codebase symbol index + dependency graph for efficient agent context |
 | `aaid index --full` | Force full rebuild of the index |
@@ -190,6 +231,8 @@ Each agent loads all prior phase outputs automatically — no context copy-pasti
 | `aaid run pm --task brd` | PM | Business Requirements Document |
 | `aaid run pm --task prd` | PM | Product Requirements Document |
 | `aaid run pm --task backlog` | PM | Full backlog with epics, stories, points |
+| `aaid run pm --task project-plan` | PM | Delivery plan — milestones, phases, resources, dependencies, risks |
+| `aaid run pm --task roadmap` | PM | Visual roadmap derived from the plan — `roadmap.md` (Mermaid gantt) + `roadmap.html` (standalone timeline) |
 | `aaid run pm --task gtm` | PM | Go-to-market strategy |
 | `aaid run architect` | Architect | Architecture doc, ADRs, diagram views (System Map · Module Map · Data Flow · Dependency Graph), data model |
 | `aaid run dev --story STORY-001` | Dev | Source file + test file + implementation record |
@@ -279,7 +322,7 @@ aaid skill competitor-analysis "product name"
 
 ## Chat Commands — Claude Code
 
-After `aaid init`, **37 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
+After `aaid init`, **42 slash commands** appear in `.claude/commands/` and are available in Claude Code chat. No API key required.
 
 > **Commands not showing?** Press `Ctrl+Shift+P` → **Developer: Reload Window** after init.
 
@@ -306,6 +349,7 @@ Type `/aaid-` in the chat panel to see all commands as autocomplete suggestions.
 | `/aaid-brd` | Business Requirements Document — objectives, scope, stakeholders, risks |
 | `/aaid-prd` | Product Requirements Document — personas, user journeys, functional specs |
 | `/aaid-backlog` | Full prioritised backlog with epics, stories, Fibonacci estimates |
+| `/aaid-roadmap` | **Visual roadmap derived from the project plan** — Now/Next/Later horizons, Mermaid gantt in `roadmap.md`, self-contained swimlane timeline in `roadmap.html`. Asks a few optional questions you can skip; re-render after date edits with `aaid roadmap` |
 | `/aaid-competitor-analysis` | Market landscape, competitor matrix, positioning opportunities |
 | `/aaid-gtm` | Go-to-market strategy — ICP, pricing, channels, launch phases |
 | `/aaid-marketing` | Full marketing content pack — positioning, landing page, Product Hunt kit, email sequence, social posts, SEO briefs |
@@ -414,7 +458,7 @@ aaid init --copilot
 ```
 
 Generates:
-- **`.github/prompts/aaid-*.prompt.md`** — all 37 prompts in Copilot's reusable-prompt format
+- **`.github/prompts/aaid-*.prompt.md`** — all 42 prompts in Copilot's reusable-prompt format
 - **`.github/copilot-instructions.md`** — project context + prompt list + file context guidance
 
 Invoke in Copilot Chat with `#aaid-requirements`, `#aaid-dev-story`, etc.
@@ -447,7 +491,8 @@ agents:
   enabled: [pm, architect, dev, qa, security, reviewer, docs, devops]
   ai_provider: claude     # claude | openai | gemini | openai-compatible
   model: claude-sonnet-4-6
-  api_key_env: ANTHROPIC_API_KEY
+  api_key_env: ANTHROPIC_API_KEY            # variable NAME, never the key itself
+  # api_key_command: "op read op://Vault/anthropic/credential"   # secret manager
   # base_url: "http://localhost:11434/v1"   # Ollama / Groq / Mistral
 
 standards:
@@ -479,6 +524,156 @@ agents: { ai_provider: openai-compatible, model: llama3.2, base_url: "http://loc
 # Groq
 agents: { ai_provider: openai-compatible, model: llama-3.3-70b-versatile, api_key_env: GROQ_API_KEY, base_url: "https://api.groq.com/openai/v1" }
 ```
+
+---
+
+## AI-assistance attribution & reporting
+
+Organisations increasingly need to report how much of their merged code was AI-assisted — and, more usefully, whether AI-touched code passes quality gates as often as hand-written code. aaid already records every agent run and gate result in `.aaid/state.json`, so it can answer both.
+
+### Committing
+
+```bash
+aaid commit                 # review the staged set, get consent, commit attributed
+aaid commit --all           # stage the working tree (after showing you the list)
+aaid commit --dry-run       # show everything, including the trailers, and stop
+```
+
+`aaid commit` prints the staged files with line counts, lists what is being left out, **scans for credentials** (`.env`, `id_rsa`, `*.pem`, key-shaped content) and asks before committing. `--yes` skips the prompt for scripts but still refuses when a possible credential is staged.
+
+Plain `git commit` is attributed too — a `prepare-commit-msg` hook stamps it silently, so nothing is missed. In chat, `/aaid-commit` does the same review conversationally.
+
+**Chat work is detected, not declared.** A Claude Code `PostToolUse` hook records every agent file write to `.aaid/agent-writes.jsonl`, and attribution joins those paths to the staged set — so editing files in chat and then running plain `git commit` reports `agent-assisted` on its own:
+
+```
+Attribution
+
+  level    agent-assisted  — a human drove an AI in chat; no aaid agent ran
+  via      claude-code  — 2 staged files written by the agent
+           src/orders.ts
+           src/orders.test.ts
+```
+
+Only `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are recorded. `Read`, `Grep` and `Glob` are deliberately not: asking an agent a question about your code is not authorship of it. The ledger is gitignored local evidence — the trailer stays the durable record.
+
+`--level` remains the override, for correcting a detection or reporting a tool with no hook:
+
+```bash
+aaid commit --level human              # I rewrote that file by hand
+aaid commit --level agent-assisted     # Cursor / Copilot work, which has no hook
+```
+
+Add attribution to a project that predates it — installs both the git hook and the chat hook:
+
+```bash
+aaid attribute --install-hook
+```
+
+The chat hook lives in `.claude/settings.json`, an ordinary repo file, so unlike `.git/hooks` it **travels with the clone**: commit it once and a teammate gets chat attribution without installing anything. Existing settings are merged, never rewritten, and a file that can't be parsed is reported and left untouched rather than replaced.
+
+### What lands in the commit
+
+```
+feat(auth): add SSO login
+
+AAID-Level: agent-authored
+AAID-Agents: dev,qa
+AAID-Story: STORY-042
+AAID-Gates: code-standards=pass,test-coverage=87
+AAID-Version: 2.0.0
+Co-Authored-By: AAID dev agent <aaid+dev@aaid.dev>
+```
+
+Four levels, not a boolean — because "an agent wrote 800 lines" and "a human wrote everything and aaid ran the lint gate" are not the same claim:
+
+| Level | Meaning |
+|---|---|
+| `agent-authored` | An aaid agent produced the code, under gates |
+| `agent-assisted` | A human drove an AI in chat; no aaid agent ran |
+| `agent-reviewed` | A human wrote it; aaid gates or review ran over it |
+| `human` | aaid is installed; nothing ran |
+
+You remain the commit **author**; the agent is a co-author. Blame and accountability stay with a person. Trailers work on GitHub, GitLab, Azure DevOps and Bitbucket alike, survive rebase and cherry-pick, and are parsed natively by git — so reporting needs no API token.
+
+### Reporting
+
+Every report is a projection of `state.json` and `git log`: **no model call, no API key**, deterministic, safe in CI.
+
+```bash
+aaid report                                  # interactive picker (shows each direct command)
+aaid report exec                             # one page for a steering meeting
+aaid report ai-usage --since 90d             # levels, volume, gate-pass rate
+aaid report ai-usage --group-by month        # or story | author
+aaid report ai-usage --format csv --stdout   # export for a dashboard
+aaid report gates                            # gate health + bypass audit trail
+aaid report sprint                           # active sprint; --sprint <id> for a past one
+aaid report backlog                          # stories by epic, unestimated work flagged
+aaid report velocity                         # delivered points per completed sprint
+aaid report flow                             # cycle time: median, 85th percentile, in flight
+aaid report contributors                     # activity joined to AI attribution
+aaid report list                             # the menu, non-interactively
+```
+
+Several of these deliberately refuse to overstate what they know. Velocity needs 3 completed sprints before it will read a trend, and says "history, not a forecast" below that. Backlog counts unestimated stories separately, because a scope figure that quietly excludes work is worse than no figure. Flow leads with the 85th percentile rather than the median — the median is what half your stories beat, the 85th is what you can commit to.
+
+In chat, one `/aaid-report` covers all of them — bare for the picker, or `/aaid-report ai-usage --since 30d` to jump straight in.
+
+```
+Level             Commits   Insertions   Gate pass
+agent-authored        112       18,402         94%
+agent-assisted        203       22,110         91%
+agent-reviewed         88        9,740         88%
+human                  61        6,205         82%
+
+64% of attributed commits were agent-authored or assisted
+```
+
+That last column is the point. Counting AI commits is easy; saying whether they hold up is the question a CTO actually asks. Reports are written to `aaid_artifacts/reports/<name>-<date>.md`.
+
+Commits with no `AAID-Level` trailer are reported as **unattributed and excluded** from the percentage rather than counted as human, so the headline number stays honest about how much history predates instrumentation.
+
+### Per-contributor reporting is opt-in
+
+```yaml
+reports:
+  contributor_identity: aggregate    # aggregate | pseudonymous | named
+```
+
+`--group-by author` refuses to run under the default. Per-developer AI metrics tend to corrupt the dataset they draw from — people who know they are measured strip trailers or route trivial work through an agent — destroying the org-level numbers that are actually useful. Naming individuals can also trigger works-council consultation and GDPR purpose-limitation duties in EU engagements. `pseudonymous` gives the distribution shape without naming anyone; `named` is there when a client requires it.
+
+### Limits worth knowing
+
+- **Squash-merge set to use the PR title only discards trailers at merge.** Check your repository settings before relying on the numbers.
+- **Attribution is self-reported** and bypassable (`git commit --no-verify`, or the ledger being a file on the developer's machine). Sound for engineering metrics and trend lines; **not** audit-grade — don't present it to a client as assured.
+- **Chat detection is Claude Code only.** Cursor, Windsurf and Copilot expose no equivalent hook, so work done there still needs `aaid commit --level agent-assisted` — and the plain `git commit` path has no override at all.
+- **Figures either side of the 2.0.0 upgrade are not comparable.** Commits that earlier versions reported as `human` are now reported as `agent-assisted`, so a window spanning the upgrade shows a jump that is instrumentation, not adoption. Note the date, or scope reports to one side of it.
+- **Attribution is per-commit, not per-line.** One agent-written file among your staged set takes the whole commit to that level, with its full churn counted there.
+- Trailers carry agent names, story IDs and gate results only, never prompt content: commit messages are permanent and often public.
+
+### Opening the pull request
+
+Commit trailers are durable, but a repository that squash-merges using only the PR title discards every commit body — and every trailer with it. `aaid pr` writes the same information where that setting cannot reach:
+
+```bash
+aaid pr --push          # open a request for the current branch
+aaid pr --dry-run       # show title, description and label, then stop
+aaid pr --update        # refresh the block after pushing more commits
+```
+
+The description gets a readable table plus a hidden canonical data block, both generated from one validated object so they cannot drift. The branch takes the **strongest** level present — one `agent-authored` commit among nine human ones still means an agent wrote part of it.
+
+| Host | Driven via | Labels | Calls them |
+|---|---|---|---|
+| GitHub | `gh` | yes | pull requests |
+| GitLab | `glab` | yes | merge requests |
+| Azure DevOps | `az repos` | yes (tags) | pull requests |
+| Bitbucket | — none exists | none | pull requests |
+
+The host comes from your git remote, and aaid shells out to its CLI — so your host token stays where you already configured it. If the CLI isn't installed (or you're on Bitbucket, which has neither a CLI nor PR labels), `aaid pr` prints the description and a create-request link instead of pretending.
+
+In chat, `/aaid-pr` drafts the title and description, shows you the level that will be claimed, and asks before creating anything.
+
+Turn it off entirely with `attribution: { enabled: false }`.
 
 ---
 
@@ -630,13 +825,31 @@ Run `aaid init` first, or `cd` into your project directory.
 
 ### Missing API key error
 
+The error lists the three places aaid looks. Quickest fix:
+
+```powershell
+# PowerShell — persists for new terminals
+[Environment]::SetEnvironmentVariable('OPENAI_API_KEY','<your-key>','User')
+```
 ```bash
+# macOS / Linux — add to ~/.zshrc or ~/.bashrc for permanent setup
 export ANTHROPIC_API_KEY=sk-ant-...
 export OPENAI_API_KEY=sk-...
 export GOOGLE_API_KEY=AIza...
 ```
 
-Add to your shell profile (`.bashrc`, `.zshrc`) for permanent setup.
+See [Where your API key goes](#where-your-api-key-goes) for the `.env` and secret-manager options.
+
+### `api_key_env holds what looks like an API key`
+
+`api_key_env` takes the **name** of the environment variable, not the key. Fix the config:
+
+```yaml
+agents:
+  api_key_env: "OPENAI_API_KEY"    # the NAME
+```
+
+Then supply the key by one of the three routes above — and **revoke the pasted key**, since it was sitting in plaintext in a config file that may be in your git history or a synced folder.
 
 ### `eslint is not installed`
 

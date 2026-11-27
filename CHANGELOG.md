@@ -7,6 +7,627 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.2.0] — 2026-08-25
+
+### Added — reports understand a workspace
+
+Until now a git-derived report read exactly one repository: whichever one the cwd
+sat in. That is the right answer for a single repo and for a monorepo, where every
+service shares one history. It was no answer at all in a **polyrepo workspace**,
+where `aaid.config.yaml` sits at a root with no `.git` and each service is its own
+repository — `aaid report ai-usage` there simply refused to run.
+
+Reports now resolve a **set** of repositories:
+
+```bash
+aaid report ai-usage                      # workspace root → every service
+aaid report ai-usage --group-by service   # the per-service split, one table
+aaid report ai-usage --app backend        # just that service
+cd backend && aaid report ai-usage        # same, if you are already there
+```
+
+`--app` is available on `ai-usage`, `contributors` and `exec`.
+
+**Resolution is deliberately non-interactive.** Reports are advertised as
+deterministic and CI-safe — that is the reason they need no API key — so a picker
+at the workspace root would turn `aaid report ai-usage` into something that hangs
+or exits in a pipeline. The root defaults to *every* service, the same way
+`aaid context export` defaults to all apps in a non-TTY shell.
+
+Three rules decide the set, and they are shared by all three reports so none of
+them can disagree about what "this project" means:
+
+- **Inside a repository** → that repository, workspace or not. Anything else would
+  silently widen the scope of a command run somewhere specific.
+- **`--app <name>`** → that service. Rejected outside workspace mode, and an
+  unknown name lists what is available rather than failing blankly.
+- **At a workspace root with no repository** → every configured app that is a git
+  repository *in its own right*. An app whose repo root lies above it is a monorepo
+  subdirectory sharing the root's history; including it would count the same
+  commits once per service.
+
+### Added — `--group-by service`
+
+Joins `level | author | month | story`. Shows where assistance is concentrated
+across a product:
+
+```
+| Group      | Commits | Insertions | Deletions | AI-assisted | Gate pass |
+| `backend`  |       3 |          3 |         0 |   33% (1/3) |     —     |
+| `frontend` |       2 |          2 |         0 |   50% (1/2) |     —     |
+```
+
+### Added — reports state what they covered
+
+A figure spanning several repositories is unreadable without knowing which. When
+more than one is read, the document carries a provenance line:
+
+```
+**Commits analysed:** 5
+**Covers:** 2 services — backend, frontend
+```
+
+Absent for a single repository, where it would be noise.
+
+### Changed
+
+- `aaid report exec` at a workspace root now **computes** its AI section from every
+  service instead of reporting "not measured" — the 2.1.1 message remains for a
+  location with genuinely no history to read.
+- Contributors merge across services by identity, so one person working in three
+  repositories is one row rather than three. **Note:** the merge key is the git
+  author identity, so someone committing under different emails per repository
+  appears more than once. No mapping is built.
+- New `core/reports/sources.ts` (`resolveRepoSources`, `describeSources`).
+  `buildAiUsageReport` and `buildContributorsReport` accept `sources`; omitting it
+  keeps the previous single-repo behaviour exactly, so every existing caller and
+  test is unaffected.
+- Commits from separate repositories are **not** de-duplicated. Separate histories
+  are separate work; an identical SHA across two of them would be a coincidence.
+- Test suite 317 (+13), including monorepo-vs-polyrepo discrimination and the
+  path-comparison case below.
+
+### Fixed — a Windows path comparison that matched nothing
+
+The first cut of the resolver compared `repoRoot(dir)` against a hand-normalised
+`dir`. `git rev-parse --show-toplevel` prints forward slashes, but `repoRoot` runs
+the result through `path.normalize`, which converts them to **backslashes** on
+Win32 — so the comparison was never true and every configured app was silently
+skipped, reporting "no git repositories found" in a workspace that had two.
+
+Both sides now go through `path.resolve`, compared case-insensitively where the
+filesystem is. Caught by running it, not by reading it.
+
+### Known limits
+
+- The rollup reads repositories **sequentially**. Fine for the handful of services
+  a workspace usually holds; a very large workspace will feel it.
+- `--app` accepts one name. `--app a,b` and `--all-apps` exist on
+  `aaid context export` but not here.
+- `aaid report gates` and the tracking reports remain workspace-level already, since
+  they read `state.json` beside the config rather than git.
+- Output still lands in the **invoking directory's** `aaid_artifacts/reports/`. A
+  rollup run from the workspace root is written there, not distributed per service.
+
+---
+
+## [2.1.1] — 2026-08-25
+
+Both fixes are polyrepo-workspace bugs — a workspace root holding
+`aaid.config.yaml` with no `.git` of its own, and each service a separate
+repository one level down. Single-repo and monorepo projects are unaffected by
+either.
+
+### Fixed — chat attribution was silently invisible in a polyrepo workspace
+
+The 2.0.0 agent-write ledger resolved its location as "the git repository root".
+The writer and the reader do not run from the same place, and in a polyrepo they
+resolve differently:
+
+- `aaid note-write` is fired by a Claude Code hook, whose cwd is wherever the
+  session was opened — the **workspace root**, which has no `.git`, so it fell
+  back to that directory and wrote `<workspace>/.aaid/agent-writes.jsonl`.
+- Attribution runs inside `git commit`, whose cwd is the **service repository**,
+  so it looked for `<workspace>/<service>/.aaid/agent-writes.jsonl` — a file that
+  never existed.
+
+Genuinely agent-written commits were therefore stamped `AAID-Level: human`, with
+no error and no warning. Worse than the gap 2.0.0 set out to close, because it
+looked like it was working.
+
+The ledger now resolves against the **config directory** — the one anchor both
+sides can see, since `aaid.config.yaml` sits at the workspace root and
+cosmiconfig searches upward from anywhere inside it. Falling back to the git root
+keeps single-repo projects, where the two have always coincided, byte-identical.
+
+Path matching needed no change: `intersects` already matches on suffix, so a
+ledger entry of `backend/src.ts` matches a staged path of `src.ts` inside the
+service repo.
+
+**Existing polyrepo projects need nothing.** The ledger is local evidence and
+gitignored; the next agent write lands in the right place. Commits already
+stamped `human` are not revisited — the trailer is the durable record, and
+rewriting history to correct a label would be a worse trade than an
+under-reported week.
+
+### Fixed — `aaid report exec` silently dropped its AI section
+
+The section rendered only when there were commits to describe, so at a polyrepo
+workspace root — where no repository exists to read — it vanished entirely. No
+error, no note, and a footer still reading *"Generated from `state.json` and git
+history… AI-assistance attribution is self-reported"*.
+
+That is the page described as *one page for a steering meeting*. A silently
+missing section reads as **no AI was used**, which is a different and much worse
+claim than **this could not be measured from here** — and it is the reading a
+client would take.
+
+`ExecReport.ai` gains `available`, and the section is now always emitted:
+
+- **Not a repository** → states plainly that the figures could not be derived,
+  that this reflects no data rather than no AI use, and gives the way out
+  (`cd <service> && aaid report exec`).
+- **A repository with no commits in the window** → says so.
+- **Otherwise** → unchanged.
+
+A measurement gap is deliberately **not** added to the Risks list. Risks are
+things wrong with the project; a caveat about the report is not one, and blurring
+that would stop a clean project from ever reporting an empty risk list.
+
+### Changed
+
+- New `ledgerRoot(startDir, configDir)` in `core/agent-writes.ts`; `note-write`
+  loads config before resolving so `getConfigDir()` is populated. A project with
+  no config still works via the git-root fallback.
+- Test suite 304 (+6), including the polyrepo write-here-read-there case that
+  should have caught this. Every test written for 2.0.0 assumed a single
+  repository, which is precisely why the mismatch shipped.
+- One 2.0.0 test asserted the old exec behaviour (`not.toContain('## AI
+  assistance')`) and now asserts the opposite.
+
+### Still open
+
+Reports remain **single-repository**. At a polyrepo workspace root the
+`state.json`-derived reports (sprint, backlog, velocity, flow, gates) work,
+because state lives beside the config; the git-derived ones (`ai-usage`,
+`contributors`) do not, and must be run from inside a service. There is no
+cross-service rollup and no `--app` flag on `aaid report`. Aggregation is the
+next piece of work, not part of this patch.
+
+---
+
+## [2.1.0] — 2026-08-24
+
+Two gaps found by actually using the reports rather than testing them. Both sat in
+the reporting path, and both quietly emptied the metric the suite exists for.
+
+### Fixed — `aaid gate run` recorded nothing
+
+Gate results were persisted in exactly one place: the `aaid run <agent>` orchestrator.
+A standalone `aaid gate run all` computed every result and threw it away.
+
+The consequence ran the whole length of the chain. No gate results in `state.json`
+meant no `AAID-Gates` trailer on the commit, which meant a permanently blank
+**Gate pass** column in `aaid report ai-usage` and nothing for `aaid report gates`
+to show. Anyone working in chat mode — never invoking `aaid run` — could gate every
+commit they made and still see an empty column, which is the one column the report
+exists to fill: *counting AI commits is easy, saying whether they hold up is the
+question a CTO actually asks.*
+
+`aaid gate run` now writes gate history. So does the pre-commit hook, which runs
+`code-standards --staged` and `security-scan --staged` on every commit, so the
+common path contributes evidence without anyone opting in.
+
+- **Failures are recorded too.** A report that only ever saw passes would make the
+  gate-pass rate meaningless.
+- **A recording failure never fails the run.** It warns and moves on: the exit code
+  must keep reflecting the gates, not the state write.
+- **`GateResult` gains `scope: 'full' | 'staged'`.** A staged run inspected only the
+  files about to be committed — the right evidence for *that commit*, but silent
+  about the rest of the repository. Recording it unmarked would let a partial scan
+  be read later as a full-repo pass. Absent on results written before 2.1.0.
+
+Ordering still matters, and now pays off: run gates **before** committing. The
+`AAID-Gates` trailer only picks up results recorded after HEAD, so gating afterwards
+attaches them to your next commit instead.
+
+### Fixed — `--group-by author|month|story` reported no AI assistance
+
+`aaid report ai-usage --group-by author` returned commits, insertions, deletions and
+gate-pass — and no AI-assisted column at all. Grouping by level worked only because
+there the level *is* the row; switching the grouping collapsed that dimension into
+the key and nothing replaced it. The report named for AI assistance stopped
+reporting any.
+
+It was worse than the author case suggested. `--group-by month` gave commit volume
+per month but **not AI share over time**, which is the most useful trend in the
+suite and the one you would reach for to show adoption. `--group-by story` could not
+say which stories were AI-heavy.
+
+`LevelStats` gains `assisted`, and a non-level grouping now renders:
+
+```
+| Group | Commits | Insertions | Deletions | AI-assisted | Gate pass |
+|---|--:|--:|--:|--:|--:|
+| `DCT`        | 22 | 23,157 | 686 | 9% (2/22) | 94% |
+| `Amit Joshi` |  1 |     22 |   0 | 0% (0/1)  |  —  |
+```
+
+- **The count is shown beside the percentage.** `9% (2/22)` cannot be misread the
+  way a bare `9%` can, and on a small group it makes the sample size impossible to
+  overlook.
+- **The denominator is every commit in the group, unattributed included.** That
+  reads low on a repository with history predating instrumentation — which is the
+  honest reading. Narrowing the denominator to attributed commits would report a
+  share of a sample while looking like a share of the work.
+- **An unattributed commit is not counted as assisted.** Absence of a trailer is not
+  evidence of a human, and counting it either way overstates something.
+- **The level view is unchanged** — the column would restate the row.
+- CSV output gains `assisted_commits`. JSON output carries `assisted` per group.
+  A consumer reading positionally will need updating; one reading by name will not.
+
+### Changed
+
+- New `assistedColumn` renderer alongside `gateColumn`; `emptyStats` seeds `assisted`.
+- Gate history is written once after the run rather than per gate, so a multi-gate
+  `run all` takes a single state mutation.
+- Test suite 298 (+4). The CSV header assertion changed with the new column.
+
+### Known limits
+
+- Gate results are keyed by gate name, so the latest run replaces the previous one.
+  A commit's trailer captures whatever was current when it was made; the state file
+  is not a history of every run.
+- A `scope: 'staged'` result still contributes to the gate-pass rate in reports on
+  equal footing with a full run. Distinguishing them in the report is not built —
+  the field exists so that it can be, without another migration.
+- `aaid report contributors` computes its AI-assisted share independently of
+  `ai-usage`. Both now show one, and the two agree, but they remain separate code
+  paths rather than one.
+
+---
+
+## [2.0.0] — 2026-08-23
+
+### Added — chat-mode attribution is observed, not declared
+
+1.13.0 could detect `agent-authored` (an `aaid run` recorded which files it wrote) and `agent-reviewed` (gates ran). It could never detect `agent-assisted`, because Claude Code editing your files leaves no aaid agent run behind. That level had to be *declared* with `--level` — and the `prepare-commit-msg` hook has no way to declare anything, so **every commit made with plain `git commit`, from an IDE git panel, or from a GUI client silently under-reported chat work as `human`.**
+
+For teams whose AI usage is mostly chat rather than `aaid run`, that was not a partial number. It was a wrong one.
+
+A **Claude Code `PostToolUse` hook** now records every agent file write to an append-only ledger at `.aaid/agent-writes.jsonl`, and attribution joins those paths to the staged set exactly as it already joins `filesTouched` from agent runs:
+
+```
+Attribution
+
+  level    agent-assisted  — a human drove an AI in chat; no aaid agent ran
+  via      claude-code  — 2 staged files written by the agent
+           src/orders.ts
+           src/orders.test.ts
+```
+
+No flag typed, nothing remembered. Because both `aaid commit` and `aaid attribute` resolve through the same `detectAttribution`, **a plain `git commit` now reports `agent-assisted` too** — the level it structurally could not reach before.
+
+### Added — the hook ships with the repo
+
+Unlike `.git/hooks/prepare-commit-msg`, which git never transmits by clone or pull, this hook lives in `.claude/settings.json` — an ordinary repo file. Commit it once and a teammate who clones the project has chat attribution working without installing anything. That closes the gap where a fresh clone produced unattributed commits until someone remembered to run an install command.
+
+- `aaid init` installs it alongside the slash commands.
+- `aaid attribute --install-hook` installs it into an existing project, together with the git hook.
+- Existing `.claude/settings.json` files are **merged, never rewritten**. Your permissions, env vars and your own hooks are preserved. A file that cannot be parsed is reported and left completely untouched rather than replaced — silently dropping someone's permissions block would be a far worse bug than a missing hook.
+
+### Added — `aaid note-write`
+
+The command the hook calls. It reads the `PostToolUse` payload from stdin and appends one line to the ledger. Two rules follow from running inside the user's editing session, and they override everything else: it **always exits 0**, and it is **silent on the happy path**. A recording failure that breaks the session — or makes the agent's own edit look failed — is far worse than an unlabelled commit. Stdin reads are capped at two seconds so a hook can never hang a tool call.
+
+`aaid note-write --path <file> --print` records a write directly, for verifying the wiring.
+
+### Changed — how the level is resolved
+
+Precedence is unchanged in spirit, with chat evidence inserted where it belongs: **`agent-authored` → `agent-assisted` → `agent-reviewed` → `human`**, matching `LEVEL_PRECEDENCE`. An `aaid run` outranks a chat write on the same file: it is the stronger claim, and it is the one that ran under gates.
+
+- Chat evidence is resolved **before** the state check, so it still counts when `.aaid/state.json` is missing or unreadable.
+- An explicit `--level` still wins over everything. Declaring `human` clears the agent list but **keeps the observed evidence visible**, so you can see what aaid would have chosen and why.
+- Only `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are matched. `Read`, `Grep` and `Glob` are deliberately absent: asking an agent a question about your code is not authorship of it.
+- `Attribution` gains display-only `chatSources` and `chatFiles`. **No new trailer key.** The trailer keys are public API that third-party dashboards parse, `AAID-Agents` means aaid agent names (`dev`, `qa`), and a harness is a different kind of thing — adding a key is a compatibility event, while showing it at the prompt costs nothing.
+- New `core/agent-writes.ts` (ledger) and `core/agent-hook.ts` (installer); new `aaid note-write`. `.aaid/agent-writes.jsonl` is added to `.gitignore` seeding — local evidence, like `state.json`. The commit trailer remains the durable record.
+- No new runtime dependencies. Test suite 294 (+24).
+
+### Why this is 2.0.0
+
+No CLI flag was removed, no trailer key was renamed, and nothing a dashboard parses has changed shape. The major bump is about **the data, not the API**: commits that this repo would previously have reported as `human` are now reported as `agent-assisted`, so figures either side of the upgrade are not comparable.
+
+A report window spanning the upgrade date will show a jump in AI-assisted share that is an **instrumentation artifact, not a change in behaviour**. Anyone reading a 90-day trend across it will misread adoption. Note the upgrade date, or scope reports to one side of it.
+
+### Known limits
+
+- **Claude Code only.** Cursor, Windsurf and Copilot expose no equivalent hook, so work done in those tools still needs `aaid commit --level agent-assisted`. On the plain `git commit` path there is no override at all, so those users remain where 1.15.0 left them.
+- **File-level, not proportional.** If an agent writes a file and you then rewrite half of it by hand, the commit is still `agent-assisted` and its full churn counts at that level. Per-line provenance would need the agent's exact inserted ranges tracked through rebases, squashes and formatters, which destroy the mapping — the honest granularity is per-commit.
+- **One narrow false positive remains.** If an agent edits a file, you discard the change, and **no commit of anything happens in between** before you hand-edit that same file, the stale ledger entry is still ahead of HEAD and will report `agent-assisted`. Any commit advances HEAD and retires it, so the exposure is limited to the current uncommitted working session. The HEAD-date cutoff is what makes the common case correct: once the agent's work is committed, a later hand-edit of the same file correctly reports `human`.
+- **The ledger grows unboundedly.** One line per agent write, parsed in full on each attribution. Harmless for years at realistic write volumes; compaction is not built.
+- Attribution remains **self-reported and bypassable** — the ledger is a file on the developer's machine. This raises the floor from "wrong by accident" to "wrong on purpose", which is a real improvement and still **not audit-grade**. Third-party attestation from the git host or model provider remains the upgrade path, and does not exist as a product.
+
+---
+
+## [1.15.0] — 2026-08-20
+
+### Fixed — agents produced output that was never written to disk
+
+Two related bugs meant most of CLI mode silently discarded its own work.
+
+**`aaid run pm --task requirements` wrote no file.** It was the only PM strategy with no `artifactKind` and no write call: it returned its content, the CLI printed `PM task "requirements" complete`, and nothing reached `aaid_artifacts/`. `PLANNING_FILENAMES` had no `requirements` entry either, so a write would have thrown. This is step 1 of the flow `aaid init` prints, so every CLI user hit it. Requirements now land in `planning/requirements/requirements.md` — the same path the `/aaid-requirements` chat command has always used.
+
+**`aaid run <agent>` wrote nothing for any non-PM agent.** `runAgent` never constructed an `ArtifactManager` at all, so `architect`, `designer`, `qa`, `security`, `reviewer`, `docs` and `devops` all reported success while writing nothing. Each now has a home:
+
+| Agent | Artifact |
+|---|---|
+| `designer` | `planning/design/design.md` |
+| `architect` | `planning/architecture/architecture.md` |
+| `qa` | `planning/test-strategy/test-strategy.md` |
+| `security` | `planning/threat-model/threat-model.md` |
+| `reviewer` | `planning/code-review/code-review.md` |
+| `docs` | `planning/documentation/documentation.md` |
+| `devops` | `planning/deployment/deployment.md` |
+
+All are versioned like every other planning artifact, so re-running snapshots the previous copy into `versions/`. Each run now prints the path it wrote.
+
+**Silent success is no longer possible.** A PM task that declares an artifact but writes no file now fails with a bug report request rather than printing `complete`. `aaid run dev` without `--story` has no artifact home, so it says so explicitly and points at `aaid run dev --story <ID>` instead of implying it did something.
+
+`full-discovery` needed no separate fix — it delegates to the requirements, competitor-analysis and GTM strategies, so fixing requirements fixed its first phase too.
+
+### Added — the rest of the report suite
+
+Six more reports, all mechanical projections of `.aaid/state.json` and `git log`: **no model call, no API key**, deterministic, CI-safe. Written to `aaid_artifacts/reports/<name>-<date>.md`.
+
+```bash
+aaid report                 # picker, now 8 reports, each with its direct command
+aaid report exec            # one page for a steering meeting
+aaid report sprint          # active sprint, or --sprint <id> for a past one
+aaid report backlog         # stories by epic, unestimated work called out
+aaid report velocity        # delivered points per completed sprint
+aaid report flow            # cycle time — median, 85th percentile, in flight
+aaid report contributors    # commit activity joined to AI attribution
+```
+
+**`exec` composes the others** rather than recomputing anything, so no figure on the summary can disagree with the detailed report it came from. Its risk section is derived only from recorded data — active gate bypasses, failing gates, blocked stories, overdue sprints, unestimated scope, unattributed commits. When nothing qualifies it says "none identified from the recorded data" instead of padding the page.
+
+### Added — reports that admit what they cannot tell you
+
+This is the part worth reading. Several of these metrics are routinely presented with more confidence than the data supports, so each refuses to:
+
+- **Velocity** needs 3 completed sprints. Below that it prints the sprint history and states plainly that these are "history, not a forecast", and renders no trend line. A trend computed from two points invites a decision the data cannot support. A trend appears only at 4+ sprints, comparing the last two against the earlier ones.
+- **Backlog** counts unestimated open stories separately and says they are "absent from every points total above and from velocity" — because they are, and a scope number that quietly excludes work is worse than no number.
+- **Flow** leads with the **85th percentile**, not the median, and explains why: the median is what half of stories beat, the 85th is what you can commit to. Under 5 completed stories it labels the figures indicative.
+- **Contributors** defaults to aggregate. In `named` mode the report itself carries the warning that commit counts and lines changed are poor proxies for contribution, that AI-assistance share is self-reported, and that per-individual productivity metrics can carry works-council and GDPR obligations in EU engagements.
+
+### Changed
+
+- `ArtifactKind` gains `requirements`, `test-strategy`, `threat-model`, `code-review`, `documentation`, `deployment`, each with a `PLANNING_FILENAMES` entry.
+- New `core/reports/tracking.reports.ts` (sprint, backlog, velocity, flow), `contributors.report.ts`, `exec.report.ts`.
+- Contributor data is derived from `git log` authors joined to trailers — there is no per-person record anywhere in `state.json`, so it cannot come from state.
+- `aaid report` subcommands share one error wrapper and one state-report runner rather than six near-identical bodies.
+- `/aaid-report` lists all eight reports and carries interpretation guidance per report — including not to extrapolate velocity, to quote the 85th percentile rather than the median, and not to push for per-person data.
+- `/aaid-help` gains the six new CLI rows. Next-step hints added for each report.
+- Note: `aaid sprint velocity` (prints) and `aaid report velocity` (writes an artifact, with the meaningfulness guard) both exist. The report is the one to use for anything shared.
+- No new runtime dependencies. Test suite 270 (+45).
+
+### Known limits
+
+- The new agent artifact locations are new paths. Existing projects will simply start populating them; nothing is migrated because nothing was ever written there.
+- `docs` and `devops` agents write a single markdown artifact containing what is often multi-file output (README, API reference, Dockerfile). Splitting that into real files remains the job of `/aaid-generate-docs` and `/aaid-publish`.
+- Velocity and flow read `storyPoints` and `completedAt`. Projects that never estimate, or that mark stories done without a completion date, will see gaps — reported as gaps rather than as zeroes.
+
+---
+
+## [1.14.0] — 2026-08-20
+
+### Added — `aaid pr` and `/aaid-pr`: attribution that survives the merge
+
+1.13.0 put attribution on commits. That is the durable layer, but it has one hole: a repository configured to **squash-merge using only the PR title discards every commit body**, and every trailer with it. This release writes the same information where that setting cannot reach — the request description and a label.
+
+```bash
+aaid pr --push              # open a request for the current branch
+aaid pr --dry-run           # show the title, description and label, then stop
+aaid pr --update            # refresh the block after pushing more commits
+aaid pr --base develop --draft --no-labels
+```
+
+The description carries a human-readable table plus a hidden canonical data block — the same pattern as `<!-- roadmap-data -->` in `roadmap.md`, so the table a reviewer reads and the data a dashboard scrapes are generated from one zod-validated object and cannot drift:
+
+```markdown
+### 🤖 AAID assistance
+
+| | |
+|---|---|
+| **Level** | `agent-authored` — an aaid agent produced the code, under gates |
+| **Agents** | dev, qa |
+| **Stories** | STORY-042 |
+| **Gates** | code-standards ✓ · test-coverage 87 |
+| **Commits** | 1 of 2 attributed |
+
+<!-- aaid-pr-data … -->
+```
+
+**A branch takes the strongest level present, not the most common.** One `agent-authored` commit among nine human ones is not a human pull request, and a reviewer needs to know an agent wrote part of it. Precedence: `agent-authored` → `agent-assisted` → `agent-reviewed` → `human`.
+
+Commits with no trailer are reported as **unattributed** in the body rather than silently counted as human, so the claim stays honest about branches that predate instrumentation.
+
+### Added — four host adapters, each speaking its own dialect
+
+| Host | Driven via | Labels | Vocabulary |
+|---|---|---|---|
+| GitHub | `gh pr create` | yes | pull request |
+| GitLab | `glab mr create` | yes | **merge request** |
+| Azure DevOps | `az repos pr create` | yes (tags) | pull request |
+| Bitbucket | — | **none exist** | pull request |
+
+The host is detected from the git remote. aaid shells out to the host's own CLI and never handles a host token itself, so auth stays wherever it was already configured.
+
+`aaid pr` says "merge request" on GitLab, because calling it a PR there marks the tool as a tourist. Bitbucket has no official CLI and **no PR labels at all**; rather than pretend, the command prints the description and a create-request link. The same fallback covers a host CLI that simply is not installed — with an install hint and a working link, so the run is still useful.
+
+Azure remote URLs are translated properly: `git@ssh.dev.azure.com:v3/org/project/repo` becomes `https://dev.azure.com/org/project/_git/repo` (the `_git` segment and the host both differ from the ssh form), and the legacy `vs-ssh.visualstudio.com` form is handled too.
+
+`gh` rejects the whole call when a label does not yet exist rather than creating it; the GitHub adapter detects that, retries without labels, and reports the `gh label create` command to run once.
+
+### Changed
+
+- `git.ts` gains `defaultBaseBranch()` (via `origin/HEAD`, falling back through main/master/develop/trunk), `hasUpstream()`, `commitsInRange()` (preferring the remote-tracking base, since the local copy may be stale), `pushCurrentBranch()` and `remoteWebUrl()`.
+- New `core/pr/` — `pr-summary.ts` (zod schema + branch roll-up), `pr-body.ts` (render / upsert / parse the block), `host-adapter.ts` (the four adapters).
+- `aaid pr` confirms before acting. Opening a request is outward-facing — it notifies reviewers and, on a client repository, is visible to the client — so it always asks unless given `--yes`, and refuses to prompt in a non-TTY rather than hanging.
+- Re-running is safe: `upsertPrSection` replaces a previous block instead of stacking a second one, and rebuilds it if someone hand-deleted the data comment.
+- Guards: detached HEAD, being on the target branch already, no commits ahead of the target, and no upstream (with `--push` offered rather than pushing silently).
+- Chat commands: **42** (+1 — `/aaid-pr`). `/aaid-help` and `/aaid-tutorial` updated; `aaid commit` now suggests `aaid pr` as the next step.
+- No new runtime dependencies. Test suite 225 (+32).
+
+### Verification note
+
+The adapters' argv construction, vocabulary, label handling and URL building are unit-tested, and the **fallback path is verified end-to-end** on GitHub, GitLab, Azure DevOps and Bitbucket remotes. The live `gh` / `glab` / `az` calls were **not** exercised — none of those CLIs is installed on the development machine. First real use against a host should be with `--dry-run`, then a throwaway branch.
+
+### Known limits
+
+- Squash-merge still discards commit trailers; that is precisely why this layer exists. The description block and label survive it, but per-commit history does not — check the repository's merge settings before relying on commit-level numbers.
+- A PR description is editable by anyone with write access, so like the trailers it is **self-reported, not audit-grade**.
+- `aaid report` does not yet read PR bodies; it still derives everything from commit trailers. Reading the block back (`parsePrData` exists and is tested) is available for whatever consumes it next.
+
+---
+
+## [1.13.0] — 2026-08-20
+
+### Added — AI-assistance attribution on every commit
+
+Organisations now have to report how much of their merged code was AI-assisted, and — the question that actually matters — whether AI-touched code passes quality gates as often as hand-written code. aaid already recorded every agent run and every gate result in `.aaid/state.json`; 1.13.0 projects that onto commits.
+
+Every commit carries an assistance **level**, not a boolean. `AI-assisted: yes/no` conflates "an agent wrote 800 lines" with "a human wrote everything and aaid ran the lint gate", and so cannot answer the quality question:
+
+| Level | Meaning |
+|---|---|
+| `agent-authored` | An aaid agent produced the code, under gates |
+| `agent-assisted` | A human drove an AI in chat; no aaid agent ran |
+| `agent-reviewed` | A human wrote it; aaid gates or review ran over it |
+| `human` | aaid is installed; nothing ran |
+
+Recorded as git trailers, which are host-agnostic, survive rebase and cherry-pick, need no API token, and are parsed natively by git:
+
+```
+AAID-Level: agent-authored
+AAID-Agents: dev,qa
+AAID-Story: STORY-042
+AAID-Gates: code-standards=pass,test-coverage=87
+AAID-Version: 1.13.0
+Co-Authored-By: AAID dev agent <aaid+dev@aaid.dev>
+```
+
+The human stays the commit **author**; the agent is a co-author, so blame and accountability remain with a person. `human` is stamped explicitly rather than omitted — silence is ambiguous between "a human wrote this" and "this repo is not instrumented", and every percentage depends on telling those apart.
+
+### Added — `aaid commit` and `/aaid-commit`, with consent
+
+Consent applies to **staging**, not to labelling. Deciding what enters a commit is a human decision and is always confirmed; recording that an agent touched those files is an observation and is never prompted.
+
+`aaid commit` shows the staged set with per-file line counts, lists what is being left out, scans for credentials, prints the attribution it will apply, and asks. `--dry-run` shows everything and stops. `--all` stages the working tree *after* showing the list. `--level` declares a level explicitly, which is how chat mode reports `agent-assisted` — that level cannot be inferred, since Claude Code editing files leaves no aaid agent run behind.
+
+The staged-file scan reuses the 1.12.0 secret detection: it flags key-shaped content, credential-bearing filenames (`.env`, `id_rsa`, `*.pem`, `.npmrc`, …) and suspiciously large files. Credentials are reported masked. **`--yes` does not override a secret finding** — `git add -A` is how keys reach repositories, and the consent step is the last point where a human can see it before it becomes permanent history.
+
+### Added — `prepare-commit-msg` hook, so coverage is complete
+
+Plain `git commit` is attributed too. This is a second hook, separate from `pre-commit`, because pre-commit cannot modify the commit message.
+
+Automatic stamping is deliberate: a metric that only counts commits made through `aaid commit` is a *wrong* percentage, not a partial one. The hook is silent, always exits 0, and never prompts — it runs without a TTY under GUI clients, IDE git panels and scripted commits, where a prompt would hang. Merges, squashes and templates are skipped. Trailer insertion is idempotent, so amending does not duplicate, and lands above git's comment block and above the `commit.verbose` scissors line rather than inside the diff.
+
+Installed by `aaid init` alongside the pre-commit hook. Existing projects: `aaid attribute --install-hook`.
+
+### Added — `aaid report`, mechanical and CI-safe
+
+Reports are projections of `state.json` and `git log`: **no model call, no API key**, deterministic, safe to run across every repo in an organisation. Output goes to `aaid_artifacts/reports/<name>-<date>.md`, with the date in the filename so re-running is idempotent rather than churning a timestamp line.
+
+- **`aaid report`** — interactive picker that also prints each report's direct command, so users graduate from the menu to muscle memory. Non-TTY prints the list and exits rather than hanging in CI.
+- **`aaid report ai-usage`** — commits, insertions and **gate-pass rate per level**. That last column is the point: anyone can count AI commits, this says whether they hold up. `--group-by level|month|story|author`, `--format md|json|csv`, `--since 30d|2026-01-01`, `--until`, `--stdout`.
+- **`aaid report gates`** — latest result per gate plus the **bypass audit trail** from `gate_bypasses[]`, which has always been recorded and never surfaced. Active bypasses are called out: a gate with a live bypass is not being enforced, whatever its last result says.
+- **`aaid report list`** — the menu, non-interactively.
+
+Commits with no `AAID-Level` trailer are counted as **unattributed and excluded** from the assisted share, not silently counted as human — so the headline number is honest about how much of the history predates instrumentation.
+
+### Added — `reports.contributor_identity`, aggregate by default
+
+```yaml
+reports:
+  contributor_identity: aggregate    # aggregate | pseudonymous | named
+```
+
+`--group-by author` refuses to run under `aggregate` and explains why. Per-developer AI metrics tend to corrupt the dataset they draw from — people who know they are measured strip trailers, use `--no-verify`, or route trivial work through an agent — which destroys the org-level numbers that are actually useful. Naming individuals can also trigger works-council consultation and GDPR purpose-limitation duties in EU engagements. `pseudonymous` gives the distribution shape (concentrated in two people, or spread across twelve?) without naming anyone; `named` remains available where a client requires it.
+
+### Changed
+
+- `PhaseResult` gains `filesTouched?: string[]` and `storyId?: string`. Without the file list a commit could only claim agent runs by time window, which misattributes when someone runs an agent and then commits unrelated work. Entries written before 1.13.0 have no list and fall back to time-window matching.
+- `ArtifactManager` funnels every write through `recordWrite()`, with `takeWrittenPaths()` draining the list for the state history entry, and `noteWrite()` for files written outside it (the dev agent writes source and test files straight to disk).
+- New `core/git.ts` (execFile-based, never a shell — repo filenames are untrusted input), `core/attribution.ts`, `core/attribution-hook.ts`, `core/staged-scan.ts`, `core/version.ts`, `core/reports/`.
+- `secret-utils` gains `findSecrets()`, returning masked matches for the staged-file scan.
+- `aaid_artifacts/reports/` added to `ensureStructure`.
+- Chat commands: **41** (+2 — `/aaid-commit`, `/aaid-report`). One `/aaid-report` dispatcher taking `$ARGUMENTS` rather than one command per report — the palette is already large, and eight more would make it unnavigable. `/aaid-help` gains an "Attribution & Reporting" section; `/aaid-tutorial` covers committing in both tracks.
+- No new runtime dependencies. Test suite 193 (+57).
+
+### Known limits — documented, not implied away
+
+- **Squash-merge configured to use the PR title only discards trailers at merge.** The PR body block and labels that survive it are 1.14.0.
+- **Attribution is self-reported** and therefore bypassable (`--no-verify`, hand-written trailers). Sound for engineering metrics and trend lines; **not** audit-grade. A verified check from the git host is the upgrade path, and is not built.
+- Trailers deliberately carry agent names, story IDs and gate results only — never prompt content. Commit messages are permanent and often public, and prompts can contain client-confidential context.
+- An older globally-installed `aaid` with a newer hook simply does not stamp; the hook's `|| true` means the commit still succeeds.
+
+---
+
+## [1.12.0] — 2026-07-28
+
+### Added — secret-manager support for API keys (`agents.api_key_command`)
+
+Set `api_key_command` to any command that prints your API key, and aaid uses its stdout instead of requiring the key on disk or in a global environment variable:
+
+```yaml
+agents:
+  api_key_env: "OPENAI_API_KEY"
+  api_key_command: "op read op://Vault/openai/credential"
+```
+
+Works with 1Password (`op`), HashiCorp Vault, `az keyvault secret show`, `aws secretsmanager get-secret-value`, and `gcloud secrets versions access` — no per-vendor integration. Consulted only when the environment variable is unset, so it costs nothing when a key is already present. stdin is inherited so a CLI that prompts for biometric or SSO auth works; stdout is captured and never logged; stderr is redacted before surfacing. Best fit for consultancies where each client project uses a different key.
+
+### Added — `.env` support, read-only
+
+aaid now reads the API key from a `.env` beside `aaid.config.yaml`. It never creates or writes the file, and extracts only the single variable it needs rather than loading the file into `process.env` — so subprocesses spawned by gates (eslint, jest, playwright, semgrep) don't inherit every secret in it. Warns when it finds a key in a `.env` that git would commit.
+
+Key resolution order is now: environment variable → `.env` → `api_key_command`. The real environment always wins, so CI needs no files.
+
+### Fixed — `api_key_env` no longer accepts the API key itself
+
+The init prompt read *"Environment variable for API key:"* with `OPENAI_API_KEY` pre-filled, which was ambiguous enough that users pasted the key. That wrote a live credential into `aaid.config.yaml` — a tracked file — and then failed at run time with the confusing `Missing API key. Set the sk-proj-… environment variable.`
+
+- The prompt now reads **"Name of the environment variable holding your API key (the NAME, not the key)"** and rejects a pasted key in place, explaining the difference. Detects OpenAI, Anthropic, Google, Groq, xAI, Hugging Face and Replicate key shapes, plus any value too long to be a variable name.
+- `loadConfig` applies the same check to every command, so configs written by earlier versions or copied from a teammate fail loud rather than silently. The error masks the key (`sk-proj-…kzd7`), gives the two-line repair, and says to revoke it.
+- Init prints a **"Where to put your API key"** section covering all three routes, with the platform-correct `SetEnvironmentVariable` / `export` command. It also warns when the project sits in a cloud-synced folder (OneDrive, Dropbox, iCloud), where a `.env` would be replicated into cloud version history.
+- Generated configs and `templates/aaid.config.yaml` now carry an inline comment on the field.
+
+### Changed — key handling centralised
+
+New `src/core/api-key.ts` (`resolveApiKey`, `apiKeyHelp`, `setEnvVarHint`) is the only place a credential enters the process; `createAIClient` resolves once and hands the value to the provider clients, which no longer read `process.env` themselves. `ClaudeClient`, `OpenAIClient` and `GeminiClient` constructors now take a resolved key rather than a variable name. New dependency-free `src/core/secret-utils.ts` provides `looksLikeSecret` / `isValidEnvVarName` / `maskSecret` / `redactAll`. `.gitignore` seeding covers `.env` and `.env.*` alongside `.aaid/state.json`. `getConfigDir()` exported from `config-loader` so project-relative files resolve against the config root, not `process.cwd()` (matters in polyrepo workspaces). No new runtime dependencies.
+
+Test suite 136 (+80).
+
+---
+
+## [1.11.0] — 2026-07-27
+
+### Added — visual roadmap derived from the project plan (`/aaid-roadmap`, `aaid run pm --task roadmap`)
+
+Planning produced tables; nothing put them on a time axis. The **roadmap** is a new planning deliverable that projects `project-plan.md` onto one — as a Now/Next/Later horizon view, a Mermaid gantt, and a standalone HTML timeline. It is strictly *derived*: every date, phase, milestone, owner and dependency traces back to the plan, and anything inferred is marked as such under a **Provenance** section.
+
+- **New chat command `/aaid-roadmap`** — reads the project plan, asks seven **optional, skippable** refinement questions in one batch (anchor date, horizon, axis granularity, swimlanes, audience, fixed external dates, brand colours), then writes both files. Workspace-aware: a Step 0 scope picker chooses between a product-wide roadmap at the workspace root and a per-service one. Falls back to PRD/BRD/requirements/backlog — with every date marked `low` confidence — when no plan exists, and offers to generate the plan first instead.
+- **New PM task `aaid run pm --task roadmap`** (alias `timeline`) — the non-interactive twin. Reads `project-plan.md` (plus PRD/BRD/backlog as supporting context), anchors relative durations ("Weeks 1–4", "Sprint 1–3") to today's date, and derives horizons: within 90 days → `now`, 90–180 → `next`, beyond → `later`.
+- **Two files, one source of truth.** `roadmap.md` carries a canonical `roadmap-data` YAML block; both the Mermaid gantt inside it and the whole of `roadmap.html` are rendered from that block **in code**, so the views cannot drift and the gantt is always syntactically valid. Written to `aaid_artifacts/planning/roadmap/{roadmap.md, roadmap.html}` with the standard `versions/` snapshot on overwrite.
+- **`roadmap.html` is self-contained** — no CDN Mermaid, no web fonts, no scripts. Bars are positioned as CSS percentages of the window, overlapping work in a track stacks onto sub-rows, milestones sit on a diamond rail (critical path in the risk colour, `low` confidence dashed), and there is a today line plus print rules so browser → Print → Save as PDF produces a shareable document offline.
+- **New CLI command `aaid roadmap`** — re-renders both views from the YAML block with **no model call and no API key**. Dates slip constantly; redrawing a timeline should not cost a generation. Hand-edit the block, run `aaid roadmap`, both views update. `--app <name>` scopes it to a workspace service.
+- **Reviewable:** `aaid review roadmap` / `/aaid-review roadmap` — and `aaid review project-plan`, which was missing from the reviewable-artifact list.
+- Invalid data fails loudly with the exact schema issues listed, rather than writing a roadmap whose two views disagree. Unquoted YAML dates (which is how anyone actually writes them) are coerced from parsed `Date` values back to `YYYY-MM-DD`.
+- Test suite: 56 tests (24 new, covering extraction, defaults, clamping, gantt syntax, sub-row stacking, HTML escaping, and the degenerate zero-length window).
+
+---
+
 ## [1.10.0] — 2026-07-22
 
 ### Added — Principal Product Designer agent + `design` SDLC phase

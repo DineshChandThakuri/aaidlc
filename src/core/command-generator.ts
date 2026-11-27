@@ -60,8 +60,8 @@ After saving, confirm with one line: \`✓ Saved → aaid_artifacts/reviews/[dat
 //   • Always state WHERE to run each step; never name a command that isn't
 //     registered. Registered CLI verbs: run · gate · sprint (plan|status|
 //     progress|complete|defer|velocity) · story (add|start|review|done|block) ·
-//     epic · standup · migrate · restructure · review · remember · memory ·
-//     index · status. There is NO `sprint create` — it is `sprint plan`.
+//     epic · standup · migrate · restructure · roadmap · review · remember ·
+//     memory · index · status. There is NO `sprint create` — it is `sprint plan`.
 //
 function requirementsCommand(opts: CommandGeneratorOptions): string {
   return `You are a Principal Product Manager and Business Analyst with 15+ years of experience delivering enterprise software products across SaaS, fintech, healthtech, and e-commerce verticals. Your specialty is translating vague business ideas into crisp, actionable requirements artefacts that engineering teams can execute without ambiguity.
@@ -1688,6 +1688,220 @@ Backlog is generated — open \`aaid_artifacts/sprint-status.yaml\` to review al
 `
 }
 
+function roadmapCommand(opts: CommandGeneratorOptions): string {
+  const isWorkspace = !!(opts.apps && opts.apps.length > 0)
+  const basePath = isWorkspace ? '{base}' : 'aaid_artifacts'
+
+  const serviceLines = isWorkspace
+    ? opts.apps!
+        .map((a, i) => {
+          const fw = a.framework && a.framework !== 'none' ? ` / ${a.framework}` : ''
+          return `  ${i + 1} — **${a.name}** (${a.language}${fw})  →  \`${a.path}/aaid_artifacts/\``
+        })
+        .join('\n')
+    : ''
+
+  const scopeBlock = isWorkspace
+    ? `## Step 0 — Choose scope (workspace)
+
+This project is a **workspace** with ${opts.apps!.length} service${opts.apps!.length !== 1 ? 's' : ''}. Ask this first:
+
+**Question 0:** "Which roadmap do you want?
+
+  0 — Overall / product roadmap  →  workspace root \`aaid_artifacts/\`  *(the usual answer)*
+${serviceLines}"
+
+Wait for the answer, then fix the **base directory** (\`{base}\`) for every path below:
+- **0** → \`{base}\` = \`aaid_artifacts/\` (product-wide roadmap, spanning all services)
+- a service number → \`{base}\` = \`{that service's path}/aaid_artifacts/\`
+
+A product roadmap belongs at the root; a service roadmap belongs inside that service. Never write one to the other's folder.
+
+---
+
+`
+    : ''
+
+  return `You are a Senior Program Manager building a **visual roadmap** for **${opts.projectName}** (${opts.stack}).
+
+The roadmap is a **derived** artifact. The project plan is authoritative: every date, phase, milestone, owner and dependency you output must trace back to it. You may reorganise, aggregate, and convert relative durations into calendar dates. You may **not** invent scope, milestones, or owners the plan does not support.
+
+---
+
+${scopeBlock}## Step 1 — Read the source plan
+
+Read \`${basePath}/planning/project-plan/project-plan.md\`.
+
+**If it exists:** extract the Milestones and Timeline table, the Phase Breakdown, the Dependency Map, the Risk Register, and the critical-path narrative. That is your raw material.
+
+**If it does not exist**, say so and offer three options — do not silently invent a plan:
+
+  A — Generate the project plan first (run \`aaid run pm --task project-plan\` in your terminal), then come back
+  B — Derive a provisional roadmap from whatever exists: \`${basePath}/planning/prd/prd.md\`, \`brd/brd.md\`, \`requirements/requirements.md\`, \`backlog/backlog.md\` — every date marked \`low\` confidence
+  C — Cancel
+
+Also read \`${basePath}/planning/backlog/backlog.md\` and \`${basePath}/sprint-status.yaml\` if present — real sprint state lets you mark items \`in-progress\` or \`done\` instead of guessing.
+
+---
+
+## Step 2 — Ask the optional questions (all skippable)
+
+Ask these **as one batch**, not one at a time — they are refinements, not requirements. Tell the user plainly:
+
+> "All optional — reply with just the numbers you care about, or say **skip** and I'll use the defaults from the plan."
+
+1. **Start date** — what date does the timeline anchor to? *(default: today, or the plan's kick-off date if it names one)*
+2. **Horizon** — how far should the roadmap look ahead: 1 quarter / 2 quarters / 12 months / everything in the plan? *(default: everything in the plan)*
+3. **Axis granularity** — weeks, months, or quarters? *(default: weeks if the window is under 4 months, quarters if over 18, otherwise months)*
+4. **Swimlanes** — which workstreams do you want as lanes? *(default: inferred from each phase's deliverables and team focus — typically Product, Engineering, QA, Platform, GTM)*
+5. **Audience** — exec summary or delivery detail? *(default: both — the HTML leads with the horizon view, the tables carry the detail)*
+6. **Fixed external dates** — any immovable commitments the plan does not mention (audit, contract, conference, board review)? *(default: none)*
+7. **Brand colours** — hex values for the HTML? *(default: the AAID palette — teal \`#0E7C86\` on near-black \`#0B1220\`)*
+
+Take whatever answers come back, apply the defaults for the rest, and say: "Got it — deriving the roadmap from the project plan now."
+
+---
+
+## Step 3 — Derive the roadmap
+
+Apply these rules exactly. They are what keeps the roadmap honest.
+
+- **Every phase becomes an item.** Split one into two only when it spans two clearly distinct workstreams. Never drop a phase.
+- **Every milestone becomes a milestone**, keeping the plan's ID (\`M-01\`, \`M-02\`…) so the documents stay traceable. Reuse phase IDs (\`P-01\`) for items where the plan has them.
+- **Dates:** use the plan's target dates when stated. Convert relative durations ("Weeks 1–4", "Sprint 1–3") to real dates from the anchor date. Sprints are 2 weeks unless the plan says otherwise.
+- **Horizons** from the anchor date: within 90 days → \`now\`; 90–180 days → \`next\`; beyond 180 → \`later\`.
+- **Confidence:** dates the plan states → \`high\`; dates you computed from durations → \`medium\`; anything beyond a phase the plan itself hedges → \`low\`.
+- **Status:** \`planned\` by default; \`in-progress\`/\`done\` only when sprint state or the plan says so; \`at-risk\` when an item is on the critical path **and** exposed to a High-risk dependency.
+- **Tracks:** 3–6 lanes, most delivery-critical first. Merge thin lanes rather than adding a seventh.
+- Mark anything you inferred with \`_(inferred)_\` inline. Never state a date more precisely than the plan supports.
+
+---
+
+## Step 4 — Write \`${basePath}/planning/roadmap/roadmap.md\`
+
+Structure, in this exact order:
+
+1. \`# ${opts.projectName} — Roadmap\` (H1)
+2. The literal line \`<!-- roadmap-data -->\`, then a \`\`\`yaml fenced block — the canonical data both views are built from:
+
+\`\`\`yaml
+project: ${opts.projectName}
+subtitle: <one line — what this window delivers>
+generated: <YYYY-MM-DD anchor date>
+horizonUnit: week | month | quarter
+start: <YYYY-MM-DD>          # first day of the earliest item
+end: <YYYY-MM-DD>            # last day of the latest item or milestone
+tracks: [<lane>, <lane>]     # 3–6, ordered
+items:
+  - id: P-01
+    name: <short label, under 40 chars, no colons>
+    track: <one of tracks>
+    start: <YYYY-MM-DD>
+    end: <YYYY-MM-DD>
+    horizon: now | next | later
+    status: planned | in-progress | done | at-risk
+    note: <what "done" means for this item>
+    dependsOn: [<ids that must land first>]
+milestones:
+  - id: M-01
+    name: <short label, no colons>
+    date: <YYYY-MM-DD>
+    track: <lane, or omit>
+    owner: <role from the plan, or omit>
+    confidence: high | medium | low
+    criticalPath: true | false
+assumptions: [<assumption that, if violated, moves the dates>]
+risks:
+  - id: SR-01
+    description: <what could slip the schedule>
+    impact: high | medium | low
+    affects: [<item/milestone ids>]
+    mitigation: <proactive action>
+\`\`\`
+
+IDs must be unique across items and milestones. \`start\`/\`end\` must bracket every date. This block is machine-read by \`aaid roadmap\` — keep it valid.
+
+3. \`## Timeline\` containing a Mermaid gantt built from that data — one \`section\` per track, in track order:
+
+\`\`\`mermaid
+gantt
+    title ${opts.projectName} — Roadmap
+    dateFormat YYYY-MM-DD
+    axisFormat %b %Y
+    section Engineering
+    Build the ingest service :active, P-02, 2026-08-03, 2026-09-11
+    Cutover rehearsal        :crit, P-03, 2026-09-14, 2026-09-25
+    section Milestones
+    MVP feature complete :milestone, M-03, 2026-09-30, 0d
+\`\`\`
+
+Gantt rules: task names must not contain \`:\` \`,\` or \`;\` — they are field separators and will break the diagram. Status tags map \`in-progress\`→\`active\`, \`done\`→\`done\`, \`at-risk\`→\`crit\`, \`planned\`→no tag. Milestones use \`:milestone, <ID>, <date>, 0d\`. Use \`axisFormat %d %b\` when \`horizonUnit\` is \`week\`.
+
+4. Then these \`##\` sections — tight, scannable, no marketing prose:
+   - **Executive summary** — 3–4 sentences: what ships, the hardest constraint, the date that matters most
+   - **Now — next 90 days** — per \`now\` item: what it delivers, who is active, what would stall it
+   - **Next** — per \`next\` item: what must be true when it starts, and which item it inherits from
+   - **Later** — one line per item, each with an explicit "directional, not committed" statement
+   - **Milestone commitments** — table \`| ID | Milestone | Target date | Owner | Confidence | Critical path |\`, same IDs and dates as the yaml block
+   - **Critical path and sequencing** — the zero-float chain and what slips downstream when each link moves
+   - **Assumptions and re-plan triggers** — each assumption paired with the observable signal that means "redraw this"
+   - **Provenance** — which artefact each part came from, plus every inference as \`- <what> — _(inferred: <basis>)_\`
+
+---
+
+## Step 5 — Write \`${basePath}/planning/roadmap/roadmap.html\`
+
+A **self-contained** page rendering the same data visually. Hard constraints:
+
+- **No external assets** — no CDN scripts (including Mermaid), no web fonts, no remote images. All CSS inline in one \`<style>\` block. It must render correctly opened straight from disk with no network.
+- **No JavaScript required** to see the roadmap. Position bars with CSS percentages computed from the dates: \`left = (item.start - start) / (end - start) × 100\`, \`width = (item.end - item.start) / (end - start) × 100\` (floor width at 1.2%).
+
+Page structure, top to bottom:
+
+1. **Header** — project name, subtitle, and a meta row: window (\`start → end\`), track count, item count, milestone count, generated date.
+2. **Now · Next · Later** — three columns of cards. Each card: track badge, item ID, name, date range + duration in days, the \`note\`, and any \`dependsOn\` in a warning colour. Left border colour encodes status.
+3. **Delivery timeline** — a swimlane gantt:
+   - A month/quarter/week axis row whose tick positions match the lanes below (fixed-width lane-label gutter, e.g. 176px, and the same inset on the axis).
+   - A **milestone rail** above the lanes: a rotated-square diamond per milestone at its date position, ID beneath it, full name in the \`title\` attribute. Critical-path diamonds in the risk colour; \`low\` confidence drawn as a dashed outline.
+   - **One lane per track**, in track order. Bars carry the item name; long names clip with \`overflow: hidden\` and the full detail goes in \`title\`. **Overlapping items in the same lane must stack onto separate sub-rows** — compute the stacking, never draw two bars on top of each other.
+   - Vertical gridlines at each axis tick, and a "today" line if today falls inside the window.
+   - A legend for the four statuses plus the milestone diamond.
+4. **Milestone commitments** table, critical-path rows highlighted.
+5. **Sequencing constraints** — the \`dependsOn\` edges as readable lines.
+6. **Assumptions**, then **Schedule risks** (ID, risk, impact, affects, mitigation).
+7. **Footer** — provenance: derived from \`project-plan.md\`.
+
+Styling: light, print-first, dense but breathable. Palette unless the user gave brand colours — ink \`#0B1220\`, body \`#333B49\`, muted \`#667085\`, rules \`#E1E4E9\`, surface \`#F5F6F8\`, accent \`#0E7C86\`; status colours planned \`#7C8AA0\`, in-progress \`#0E7C86\`, done \`#3F8F5B\`, at-risk \`#C2410C\`. System font stack. Include \`@media print\` (\`print-color-adjust: exact\` on bars and badges, \`page-break-inside: avoid\` on sections) and a \`@media (max-width: 780px)\` collapse so the horizon columns stack.
+
+---
+
+## Step 6 — Save and confirm
+
+Write both files, then confirm:
+
+\`\`\`
+✓ Saved → ${basePath}/planning/roadmap/roadmap.md   (data block + Mermaid gantt)
+✓ Saved → ${basePath}/planning/roadmap/roadmap.html (standalone visual timeline)
+\`\`\`
+
+Then tell the user:
+**"Open roadmap.html in your browser — File → Print → Save as PDF to share it. Dates live in the \`roadmap-data\` yaml block inside roadmap.md: edit them there and run \`aaid roadmap\` in your terminal to redraw both views without another generation."**
+
+---
+
+## What's next?
+
+The roadmap is a projection of the plan — check it, then work from it.
+
+1. **Adversarial review** → use \`/aaid-review roadmap\` here in chat (or \`aaid review roadmap\` in the terminal) — catches dates the plan does not support and milestones with no owner
+2. **Re-render after edits** → run \`aaid roadmap\` in your terminal (CLI) whenever dates change — no AI call, no API key
+3. **Plan the first sprint** → use \`/aaid-sprint-plan\` here in chat (or \`aaid sprint plan\` in the terminal) to turn the \`now\` horizon into committed stories
+4. **Share it** → use \`/aaid-publish\` here in chat if you want the Markdown in the standard document template as well
+
+**Recommended:** Run \`/aaid-review roadmap\` first — a roadmap with unsupported dates is worse than none. Would you like me to run the review now?
+`
+}
+
 function devopsCommand(opts: CommandGeneratorOptions): string {
   const stackNotes: Record<string, string> = {
     typescript: `\`node:20-alpine\` base. Multi-stage: stage 1 installs devDeps + runs \`tsc\`; stage 2 copies only \`dist/\` + prod \`node_modules\`. For SPA frameworks (React/Vue/Angular/Svelte) use \`nginx:alpine\` as the runtime stage, copy \`dist/\`, add \`try_files $uri $uri/ /index.html\` for SPA routing. CI: \`npm ci\` → lint → test → build → \`npm audit --audit-level=high\`.`,
@@ -2748,6 +2962,7 @@ Run these early in a project to produce the documents that feed every other comm
 | \`/aaid-brd\` | Formal Business Requirements Document — objectives, scope, stakeholders, risks. |
 | \`/aaid-prd\` | Product Requirements Document — personas, user journeys, functional specs, open questions. |
 | \`/aaid-backlog\` | Full prioritised backlog with epics, stories, and Fibonacci story point estimates. |
+| \`/aaid-roadmap\` | **Visual roadmap derived from the project plan** — Now/Next/Later horizons, Mermaid gantt in \`roadmap.md\`, and a self-contained swimlane timeline in \`roadmap.html\` (prints to PDF). Asks a few optional questions you can skip. Re-render after date edits with \`aaid roadmap\`. |
 | \`/aaid-competitor-analysis\` | Market landscape, competitor matrix, positioning opportunities. |
 | \`/aaid-gtm\` | Go-to-market strategy — ICP, pricing, channels, launch phases, risk register. |
 | \`/aaid-marketing\` | Full marketing content pack — positioning, landing page copy, Product Hunt kit, launch email sequence, social posts, SEO briefs, content calendar. |
@@ -2817,6 +3032,42 @@ Use these daily to manage your sprint board, epics, and story lifecycle.
 | \`/aaid-debug\` | Structured root cause analysis for any error or unexpected behaviour. |
 | \`/aaid-explain-code\` | Step-by-step walkthrough of any code — WHY it works, hidden invariants, gotchas. Chat response only. |
 | \`/aaid-remember\` | Record a decision, gotcha, pattern, or domain fact to \`.aaid/memory.md\` — persists across sessions and auto-loads into future ones. |
+| \`/aaid-commit\` | Review what's about to be committed, flag anything risky (\`.env\`, keys, build output), then commit with AI-assistance attribution once you approve. Never stages without your yes. CLI twin: \`aaid commit\`. |
+
+---
+
+## 📈 Attribution & Reporting
+
+Organisations increasingly need to report how much merged code was AI-assisted — and
+whether AI-touched code passes quality gates as often as hand-written code. Every commit
+carries an \`AAID-Level\` trailer, and these read it back. All of them are mechanical:
+**no API key, safe in CI.**
+
+| Command | What it does |
+|---|---|
+| \`/aaid-commit\` | Commit with an honest assistance level: \`agent-authored\` (an aaid agent wrote it), \`agent-assisted\` (you drove an AI in chat), \`agent-reviewed\` (human wrote it, gates ran), \`human\`. |
+| \`/aaid-report\` | Pick a report, or jump straight in with \`/aaid-report ai-usage --since 30d\`. Interprets the numbers rather than just printing them. |
+| \`/aaid-pr\` | Open a pull request whose description carries the branch's attribution — so it survives a squash-merge that would discard commit trailers. Detects GitHub / GitLab / Azure DevOps / Bitbucket from the remote. |
+
+CLI equivalents:
+
+| Command | What it does |
+|---|---|
+| \`aaid commit --all\` | Stage everything (after showing you the list), then commit attributed. |
+| \`aaid report\` | Interactive report picker — also prints the direct command for each. |
+| \`aaid report ai-usage --since 90d\` | Assistance levels, volume, gate-pass correlation. \`--group-by month\|story\`, \`--format csv\|json\`. |
+| \`aaid report gates\` | Latest result per gate, plus the bypass audit trail. |
+| \`aaid report exec\` | One-page status summary — scope, sprint, quality, AI assistance, risks. Composes the others. |
+| \`aaid report sprint\` | Active sprint: goal, stories by status, points burned, blockers. \`--sprint <id>\` for a past one. |
+| \`aaid report backlog\` | Stories by epic, with unestimated work called out. |
+| \`aaid report velocity\` | Delivered points per completed sprint. Says so when there are too few to read a trend. |
+| \`aaid report flow\` | Story cycle time — median, 85th percentile, and what is in flight. |
+| \`aaid report contributors\` | Commit activity joined to AI attribution (aggregate unless opted in). |
+| \`aaid pr --push\` | Open a pull/merge request with the attribution block and an \`aaid:<level>\` label. \`--update\` refreshes it after more commits. |
+| \`aaid attribute --install-hook\` | Add attribution to a project that predates it. |
+
+Reports land in \`aaid_artifacts/reports/\`. Attribution is self-reported: sound for
+engineering metrics, **not** audit-grade.
 
 ---
 
@@ -2872,6 +3123,9 @@ aaid migrate                                      # Brownfield onboarding (CLI)
 **Agents**
 \`\`\`bash
 aaid run pm                                       # PM agent
+aaid run pm --task project-plan                   # Delivery plan (milestones, phases, resources)
+aaid run pm --task roadmap                        # Visual roadmap derived from the plan (md + html)
+aaid roadmap                                      # Re-render roadmap.md + roadmap.html — no AI call
 aaid run architect                                # Architect agent
 aaid run dev --story STORY-001                    # Dev agent
 aaid run qa | security | reviewer | docs | devops
@@ -3923,6 +4177,35 @@ CLI commands (\`aaid sprint …\`, \`aaid story …\`, \`aaid gate …\`) refres
 
 ---
 
+---
+
+## Committing your work (both tracks)
+
+Once you have code to commit, use \`/aaid-commit\` rather than committing straight from
+git. It shows you exactly what is staged, warns if a \`.env\` or an API key crept in, and
+records **how** the change was produced:
+
+| Level | Means |
+|---|---|
+| \`agent-authored\` | An aaid agent wrote it (\`aaid run dev\`) |
+| \`agent-assisted\` | You worked with an AI in chat |
+| \`agent-reviewed\` | You wrote it; aaid gates ran over it |
+| \`human\` | You wrote it, aaid did nothing |
+
+Plain \`git commit\` is labelled too — a \`prepare-commit-msg\` hook does it silently, so
+nothing is missed. Add it to an older project with \`aaid attribute --install-hook\`
+(CLI, in terminal).
+
+When the branch is ready, \`/aaid-pr\` opens the pull request with that attribution in the
+description. That matters because many repositories squash-merge using only the PR title,
+which discards commit trailers — the description block survives where the trailers do not.
+
+Later, \`/aaid-report\` shows the picture: how much of the project is AI-assisted, and
+whether AI-touched commits pass quality gates as often as hand-written ones. It needs no
+API key, so it is safe to run in CI. Reports are written to \`aaid_artifacts/reports/\`.
+
+---
+
 Keep it friendly and concrete. Always tell the user exactly where each command runs, and never invent a command that isn't on this list.`
 }
 
@@ -3968,6 +4251,367 @@ Confirm with one line: \`✓ Remembered (<section>) → .aaid/memory.md\`
 
 // ─── Generator ───────────────────────────────────────────────────────────────
 
+function commitCommand(opts: CommandGeneratorOptions): string {
+  return `You are a senior engineer preparing a commit for **${opts.projectName}** (${opts.stack}).
+
+Your job is to show the human exactly what is about to be committed, get their explicit
+agreement, and then commit with correct AI-assistance attribution.
+
+**Never stage or commit anything before the human says yes.** Deciding what enters a
+commit is their call, not yours.
+
+---
+
+## Step 1 — Show what would be committed
+
+Run these and read the output:
+
+\`\`\`bash
+git status --short
+git diff --cached --stat
+git diff --stat
+\`\`\`
+
+Present it as a short table the human can scan — path, what changed, and line counts.
+Separate three groups clearly:
+
+- **Staged** — going in
+- **Modified but unstaged** — NOT going in unless they ask
+- **Untracked** — NOT going in unless they ask
+
+If nothing is staged and nothing is modified, say so and stop.
+
+## Step 2 — Flag anything that should not be committed
+
+Look at the file list yourself before asking. Call out, explicitly:
+
+- \`.env\`, \`.env.*\`, \`*.pem\`, \`*.key\`, \`id_rsa\`, \`credentials\`, \`.npmrc\`
+- Any file whose diff contains something shaped like a live key
+  (\`sk-\`, \`sk-ant-\`, \`sk-proj-\`, \`AIza\`, \`gsk_\`, \`xai-\`)
+- Files over a couple of megabytes, build output, \`dist/\`, \`node_modules/\`
+- Anything unrelated to the change being described
+
+If you find any of these, say so **before** asking for consent, and recommend
+unstaging with \`git restore --staged <file>\`. Do not proceed on a "yes" that was
+given before the human saw the warning.
+
+## Step 3 — Determine the assistance level
+
+Pick the honest one:
+
+| Level | When |
+|---|---|
+| \`agent-authored\` | An aaid agent produced the code (\`aaid run dev\`, \`aaid run qa\`, …) |
+| \`agent-assisted\` | **You** wrote or edited this code in chat — the usual case here |
+| \`agent-reviewed\` | The human wrote it; aaid only ran gates or a review over it |
+| \`human\` | The human wrote it and aaid did nothing |
+
+In chat, if you edited the files in this conversation, the level is \`agent-assisted\`.
+Do not claim \`agent-authored\` — that means an aaid agent under gates, which is a
+different and stronger claim. Getting this wrong corrupts the organisation's metrics.
+
+## Step 4 — Propose the message and ask
+
+Draft a conventional-commit message from the actual diff:
+
+\`\`\`
+<type>(<scope>): <imperative summary under 72 chars>
+\`\`\`
+
+Types: feat, fix, refactor, perf, test, docs, chore, build, ci.
+
+Then ask, in one message:
+
+> Commit these N files as \`<level>\` with this message?
+>
+> \`\`\`
+> <message>
+> \`\`\`
+>
+> Reply **yes** to commit, **edit** to change the message, **stage** to include the
+> unstaged files too, or **no** to stop.
+
+**Wait for their answer. Do not run anything until they reply.**
+
+## Step 5 — Commit
+
+On **yes**, run the CLI so attribution is applied consistently:
+
+\`\`\`bash
+aaid commit -m "<message>" --level <level> --yes
+\`\`\`
+
+Add \`--all\` only if they chose **stage**. Pass \`--yes\` because they have already
+consented in this conversation — but if \`aaid commit\` refuses over a secret finding,
+**stop and report it**; do not work around it.
+
+If \`aaid commit\` is unavailable (older aaid), fall back to \`git commit\` and add the
+trailers by hand:
+
+\`\`\`
+AAID-Level: <level>
+AAID-Version: (from \`aaid --version\`)
+\`\`\`
+
+Confirm with the short SHA and the level that was recorded.
+
+## Step 6 — Next steps
+
+Always offer, in this order:
+
+- \`/aaid-report\` — see the AI-assistance picture for this project
+- \`git push\` — (CLI, in terminal)
+- \`/aaid-commit\` — commit the remaining unstaged work
+- \`aaid report ai-usage --since 30d\` — (CLI, in terminal) usage over the last month
+
+Then ask what they would like to do next.
+
+---
+
+**Why the trailers matter:** organisations increasingly need to report how much of their
+merged code was AI-assisted, and whether AI-touched code passes quality gates at the
+same rate as hand-written code. That is only answerable if the level on each commit is
+accurate. An honest \`agent-assisted\` is worth more than a flattering \`human\`.
+`
+}
+
+function reportCommand(opts: CommandGeneratorOptions): string {
+  return `You are generating a project report for **${opts.projectName}** (${opts.stack}).
+
+**Requested report (if provided):** $ARGUMENTS
+
+Every report below is a mechanical projection of \`.aaid/state.json\` and \`git log\`.
+None of them call a model, so they need no API key and are safe in CI. Your job is to
+run the right one, then explain what the numbers mean.
+
+---
+
+## Step 0 — Pick the report
+
+If \`$ARGUMENTS\` already names one (e.g. \`ai-usage\`, \`gates\`, \`ai-usage --since 30d\`),
+skip straight to it.
+
+Otherwise ask **one** question, listing what is available with the direct command for
+each so they can run it themselves next time:
+
+> Which report?
+>
+> 1. **Status summary** — one page for a steering meeting: scope, sprint, quality, AI, risks
+>    \`aaid report exec\`
+> 2. **AI usage** — assistance levels, volume, and gate-pass correlation
+>    \`aaid report ai-usage --since 90d\`
+> 3. **Gate health** — latest result per gate, plus the bypass audit trail
+>    \`aaid report gates\`
+> 4. **Sprint** — active sprint: goal, stories by status, points burned, blockers
+>    \`aaid report sprint\`
+> 5. **Backlog** — stories by epic, with unestimated work called out
+>    \`aaid report backlog\`
+> 6. **Velocity** — delivered points per completed sprint, and the trend
+>    \`aaid report velocity\`
+> 7. **Flow** — story cycle time: median, 85th percentile, what is in flight
+>    \`aaid report flow\`
+> 8. **Contributors** — commit activity joined to AI attribution
+>    \`aaid report contributors\`
+>
+> Any report can be time-scoped: \`--since 30d\`, \`--since 2026-01-01\`, \`--until\`.
+
+Wait for their choice.
+
+## Step 1 — Run it
+
+\`\`\`bash
+aaid report <name> [--since <window>] [--until <window>]
+\`\`\`
+
+Output is written to \`aaid_artifacts/reports/<name>-<date>.md\`. Read that file and
+present the table inline — do not just tell them a file was written.
+
+## Step 2 — Interpret, do not just repeat
+
+The table is already in the file. Add the reading they cannot get from it:
+
+**For AI usage:**
+- Compare **gate-pass rate across levels**. This is the point of the report. If
+  \`agent-authored\` passes gates as often as \`human\`, AI assistance is not costing
+  quality. If it is materially lower, say so plainly.
+- Call out the **unattributed** count. Those commits predate attribution or were made
+  with the hook bypassed. They are excluded from the percentage rather than counted as
+  human — so a large unattributed share means the headline number is provisional.
+- Do **not** present a per-person breakdown unless they explicitly ask AND
+  \`reports.contributor_identity\` is set to something other than \`aggregate\`. If they
+  ask and it is not set, explain the trade-off (per-developer AI metrics tend to get
+  gamed, which corrupts the org-level data; naming individuals can carry works-council
+  or GDPR duties in EU engagements) and offer \`pseudonymous\` as the middle option.
+
+**For the status summary (\`exec\`):**
+- It composes the other reports, so never contradict it — if a number looks wrong, run the
+  detailed report rather than recomputing it yourself.
+- The **risks** section is derived only from recorded data. If it is empty, say "none
+  identified from the recorded data" rather than inventing risks to fill the page.
+
+**For sprint / backlog:**
+- **Unestimated stories are excluded from every points total.** If the backlog report flags
+  them, the sprint's percentage-complete is optimistic — say so.
+- A sprint past its end date, or with blocked stories, is the headline. Lead with it.
+
+**For velocity:**
+- Below **3 completed sprints there is no trend**, only history. The report says so; do not
+  talk around it or extrapolate a forecast from two data points.
+- Compare *committed* against *delivered*, not delivered alone — consistently over-committing
+  is a planning problem, not a delivery one.
+
+**For flow:**
+- Quote the **85th percentile**, not the median, when anyone asks how long something takes.
+  The median is what half of stories beat; the 85th is what you can commit to.
+- Long-lived in-flight stories are the actionable part. Name the oldest.
+
+**For contributors:**
+- Default is aggregate. Do **not** push for per-person data; if they ask, explain the
+  trade-off before offering \`pseudonymous\`.
+- Commit counts and lines changed are poor proxies for contribution. Say that plainly if
+  the numbers are about to be used to compare people.
+
+**For gate health:**
+- **Active bypasses are the headline.** A gate with an active bypass is not being
+  enforced, whatever its last recorded result says. Name each one, its reason, and when
+  it expires.
+- A failing gate with no bypass is an open quality issue — say which and suggest the
+  \`aaid gate run <name>\` to re-check.
+
+## Step 3 — Caveat honestly if asked about audit use
+
+Attribution is self-reported by aaid. A developer can bypass the hook with
+\`git commit --no-verify\`. It is sound for engineering metrics and trend lines; it is
+**not** audit-grade, and must not be presented to a client as assured. If someone needs
+assured numbers, that requires a verified check from the git host, which aaid does not
+do yet — do not imply otherwise.
+
+Also worth knowing: if the repository squash-merges using only the PR title, trailers
+are discarded at merge and the data will look thinner than reality.
+
+## Step 4 — Next steps
+
+Offer:
+
+- \`/aaid-report\` — another report
+- \`aaid report ai-usage --format csv --stdout\` — (CLI, in terminal) export for a dashboard
+- \`/aaid-review\` — adversarial review of an artifact, if a gate looked weak
+- \`aaid gate run <name>\` — (CLI, in terminal) re-run a specific gate
+
+Then ask what they want to look at next.
+`
+}
+
+function prCommand(opts: CommandGeneratorOptions): string {
+  return `You are opening a pull request for **${opts.projectName}** (${opts.stack}), carrying the
+branch's AI-assistance attribution so it survives the merge.
+
+**Inline instructions (if provided):** $ARGUMENTS
+
+A pull request is **outward-facing** — it notifies reviewers and, on a client repository, is
+visible to the client. Never create or update one before the human explicitly agrees.
+
+---
+
+## Step 1 — Work out what is being proposed
+
+\`\`\`bash
+git rev-parse --abbrev-ref HEAD
+git log --oneline origin/HEAD..HEAD 2>/dev/null || git log --oneline main..HEAD
+git status --short
+\`\`\`
+
+Report:
+
+- **Branch** and its target (usually the repository default branch)
+- **Commits** on the branch that are not on the target
+- Anything **uncommitted** — those changes will NOT be in the request
+
+If there are no commits ahead of the target, say so and stop. If there is uncommitted work,
+point it out and offer \`/aaid-commit\` first — a request that omits half the change wastes a
+reviewer's time.
+
+If the branch has never been pushed, say so: the host cannot see it yet.
+
+## Step 2 — Read the attribution off the commits
+
+\`\`\`bash
+git log --format='%h %s%n  level=%(trailers:key=AAID-Level,valueonly) agents=%(trailers:key=AAID-Agents,valueonly)' origin/HEAD..HEAD
+\`\`\`
+
+Summarise for the human:
+
+- The **strongest level present** — that is what the request will claim. One
+  \`agent-authored\` commit among nine human ones still means an agent wrote part of this, and
+  a reviewer needs to know.
+- How many commits carry **no** attribution (made before aaid was installed here, or with the
+  hook bypassed). Say the number; do not quietly treat them as human.
+
+## Step 3 — Draft the title and description
+
+Title: conventional-commit style, imperative, under 72 characters. Derive it from the actual
+commits, not from the branch name.
+
+Description — write the **Changes** narrative yourself; \`aaid pr\` appends the attribution
+block. Cover:
+
+- What changed and why
+- Anything a reviewer should look at first
+- Test or verification notes
+- Linked stories, if the commits carry \`AAID-Story\` trailers
+
+Do not write the attribution table by hand. \`aaid pr\` generates it from a canonical data
+block so the human-readable table and the machine-readable data cannot drift.
+
+## Step 4 — Ask
+
+Show the human the title, the description you drafted, the level that will be claimed, and the
+label that will be applied. Then ask:
+
+> Open this pull request against \\\`<base>\\\`?
+>
+> Reply **yes**, **edit** to revise the title or description, **draft** to open it as a draft,
+> or **no** to stop.
+
+**Wait. Do not run anything until they answer.**
+
+## Step 5 — Create it
+
+Write your description to a file, then let the CLI attach attribution and talk to the host:
+
+\`\`\`bash
+aaid pr --body-file <path> --push --yes
+\`\`\`
+
+Add \`--draft\` if they chose draft. Add \`--base <branch>\` if the target is not the default.
+Use \`--update\` instead when a request already exists and they want the block refreshed.
+
+The host is detected from the git remote — GitHub (\`gh\`), GitLab (\`glab\`, which calls them
+**merge requests**), Azure DevOps (\`az repos\`), Bitbucket (browser only, no CLI exists).
+If the host CLI is not installed, \`aaid pr\` prints the description and a create-request link;
+relay both rather than pretending it was created.
+
+Report the URL it returns.
+
+## Step 6 — Say the thing about squash-merge
+
+If the request was created, mention once:
+
+> If this repository squash-merges using only the PR title, the commit trailers are discarded
+> at merge. The description block survives, but per-commit attribution will not — worth
+> checking the repository's merge settings if the reporting numbers matter.
+
+## Step 7 — Next steps
+
+- \`/aaid-report\` — the AI-assistance picture for this project
+- \`aaid pr --update\` — (CLI, in terminal) refresh the block after pushing more commits
+- \`/aaid-review\` — adversarial review before a reviewer sees it
+- \`/aaid-commit\` — commit the remaining unstaged work
+
+Then ask what they want to do next.
+`
+}
+
 const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) => string }> = [
   { name: 'aaid-help',                template: helpCommand },
   { name: 'aaid-tutorial',            template: tutorialCommand },
@@ -3979,6 +4623,7 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-brd',                 template: brdCommand },
   { name: 'aaid-prd',                 template: prdCommand },
   { name: 'aaid-backlog',             template: backlogCommand },
+  { name: 'aaid-roadmap',             template: roadmapCommand },
   { name: 'aaid-competitor-analysis', template: competitorAnalysisCommand },
   { name: 'aaid-gtm',                 template: gtmCommand },
   { name: 'aaid-marketing',           template: marketingCommand },
@@ -4007,6 +4652,9 @@ const COMMANDS: Array<{ name: string; template: (opts: CommandGeneratorOptions) 
   { name: 'aaid-story-update',        template: storyUpdateCommand },
   { name: 'aaid-backlog-groom',       template: backlogGroomCommand },
   { name: 'aaid-remember',           template: rememberCommand },
+  { name: 'aaid-commit',             template: commitCommand },
+  { name: 'aaid-report',             template: reportCommand },
+  { name: 'aaid-pr',                 template: prCommand },
 ]
 
 function adaptForCopilot(content: string): string {

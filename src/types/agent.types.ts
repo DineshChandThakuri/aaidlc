@@ -47,6 +47,15 @@ export interface PhaseResult {
   completedAt: string
   output: AgentOutput
   gateResults: GateResult[]
+  /**
+   * Repo-relative paths this agent run wrote. Enables commit attribution to tell
+   * an agent run that produced the staged files from an unrelated one that merely
+   * happened in the same time window. Optional: entries written before 1.13.0
+   * have no file list and fall back to time-window matching alone.
+   */
+  filesTouched?: string[]
+  /** Story this run belongs to, when it was story-scoped. */
+  storyId?: string
 }
 
 export interface GateHistory {

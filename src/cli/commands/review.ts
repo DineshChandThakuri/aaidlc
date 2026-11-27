@@ -4,13 +4,13 @@ import path from 'path'
 import fs from 'fs-extra'
 import inquirer from 'inquirer'
 import { loadConfig } from '../../core/config-loader.js'
-import { createAIClient } from '../../core/ai-client.js'
+import { createAIClient, keySourceFrom } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import { stackLabel } from '../../types/config.types.js'
 import type { AaidConfig } from '../../types/config.types.js'
 
 // Planning artifacts that can be reviewed → planning/<base>/<base>.md
-const ARTIFACTS = ['requirements', 'brd', 'prd', 'srs', 'design', 'architecture', 'backlog', 'gtm']
+const ARTIFACTS = ['requirements', 'brd', 'prd', 'srs', 'design', 'architecture', 'backlog', 'gtm', 'project-plan', 'roadmap']
 
 const SYSTEM =
   'You are an adversarial reviewer. You are not here to rubber-stamp — you find real problems and report them with evidence. A finding with no evidence is not a finding.'
@@ -143,7 +143,7 @@ export function registerReviewCommand(program: Command): void {
         const aiClient = createAIClient(
           config.agents.ai_provider,
           config.agents.model,
-          config.agents.api_key_env,
+          keySourceFrom(config.agents),
           config.agents.base_url
         )
         const spinner = ora('Reviewing…').start()

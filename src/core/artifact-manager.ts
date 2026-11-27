@@ -281,6 +281,7 @@ const DEFAULT_HTML_TEMPLATE = `<!DOCTYPE html>
 </html>`
 
 const PLANNING_FILENAMES: Record<string, string> = {
+  'requirements':       'requirements.md',
   'project-plan':       'project-plan.md',
   'roadmap':            'roadmap.md',
   'brd':                'brd.md',
@@ -291,13 +292,49 @@ const PLANNING_FILENAMES: Record<string, string> = {
   'competitor-analysis':'competitor-analysis.md',
   'gtm':                'gtm.md',
   'backlog':            'backlog.md',
+  'test-strategy':      'test-strategy.md',
+  'threat-model':       'threat-model.md',
+  'code-review':        'code-review.md',
+  'documentation':      'documentation.md',
+  'deployment':         'deployment.md',
 }
 
 export class ArtifactManager {
   private artifactsRoot: string
+  private projectRoot: string
+  /**
+   * Repo-relative paths written since the last drain. Commit attribution needs to
+   * know which files an agent run actually produced, so every write funnels
+   * through recordWrite() and `takeWrittenPaths()` hands the list to the caller
+   * building the state history entry.
+   */
+  private writtenPaths: string[] = []
 
   constructor(projectRoot: string) {
+    this.projectRoot   = projectRoot
     this.artifactsRoot = path.join(projectRoot, 'aaid_artifacts')
+  }
+
+  /** Records an absolute path as written and returns it unchanged. */
+  private recordWrite(absPath: string): string {
+    const rel = path.relative(this.projectRoot, absPath).split(path.sep).join('/')
+    if (!this.writtenPaths.includes(rel)) this.writtenPaths.push(rel)
+    return absPath
+  }
+
+  /**
+   * Registers a file written outside this class — the dev agent writes source and
+   * test files straight to disk, and commit attribution must see them too.
+   */
+  noteWrite(absPath: string): void {
+    this.recordWrite(absPath)
+  }
+
+  /** Returns paths written since the previous call, and clears the list. */
+  takeWrittenPaths(): string[] {
+    const written = this.writtenPaths
+    this.writtenPaths = []
+    return written
   }
 
   async ensureStructure(): Promise<void> {
@@ -309,6 +346,7 @@ export class ArtifactManager {
     await fs.ensureDir(path.join(this.artifactsRoot, 'docs'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'templates'))
     await fs.ensureDir(path.join(this.artifactsRoot, 'exports'))
+    await fs.ensureDir(path.join(this.artifactsRoot, 'reports'))
     await fs.ensureFile(path.join(this.artifactsRoot, 'planning', '.gitkeep'))
     await fs.ensureFile(path.join(this.artifactsRoot, 'implementation', '.gitkeep'))
   }
@@ -360,7 +398,19 @@ export class ArtifactManager {
     const now    = new Date().toISOString()
     const header = `---\nartifact: ${kind}\ngenerated_by: aaid\ncreated: ${now}\nupdated: ${now}\nstatus: draft\n---\n\n`
     await fs.outputFile(file, header + content)
-    return file
+    return this.recordWrite(file)
+  }
+
+  /**
+   * Writes a companion file next to a planning deliverable — e.g. the rendered
+   * `roadmap.html` beside `roadmap.md`. Does not snapshot: call this *after*
+   * writePlanningArtifact, whose snapshot already captured the previous siblings.
+   */
+  async writePlanningSibling(kind: ArtifactKind, filename: string, content: string): Promise<string> {
+    const { dir } = this.planningPaths(kind)
+    const file = path.join(dir, filename)
+    await fs.outputFile(file, content, 'utf8')
+    return this.recordWrite(file)
   }
 
   async readPlanningArtifact(kind: ArtifactKind): Promise<string | null> {
@@ -381,7 +431,7 @@ export class ArtifactManager {
     await fs.ensureDir(dir)
     const filePath = path.join(dir, 'summary.md')
     await fs.outputFile(filePath, this.renderSprint(sprint))
-    return filePath
+    return this.recordWrite(filePath)
   }
 
   async writeEpic(epic: Epic): Promise<string> {
@@ -389,7 +439,7 @@ export class ArtifactManager {
     await fs.ensureDir(dir)
     const filePath = path.join(dir, `${epic.id}.md`)
     await fs.outputFile(filePath, this.renderEpic(epic))
-    return filePath
+    return this.recordWrite(filePath)
   }
 
   /** Dev-authored implementation record → implementation/<STORY-ID>/impl-notes.md */
@@ -399,7 +449,7 @@ export class ArtifactManager {
     await fs.ensureDir(dir)
     const filePath = path.join(dir, 'impl-notes.md')
     await fs.outputFile(filePath, this.renderStory(story, options))
-    return filePath
+    return this.recordWrite(filePath)
   }
 
   async updateStory(story: Story, updates: { implementationNotes?: string; satisfiedCriteria?: string[] }): Promise<void> {
@@ -435,7 +485,7 @@ export class ArtifactManager {
     const filename = `ADR-${String(number).padStart(3, '0')}-${slug}.md`
     const filePath = path.join(this.artifactsRoot, 'planning', 'architecture', 'adrs', filename)
     await fs.outputFile(filePath, content)
-    return filePath
+    return this.recordWrite(filePath)
   }
 
   async nextAdrNumber(): Promise<number> {

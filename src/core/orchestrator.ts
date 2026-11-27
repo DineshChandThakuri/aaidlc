@@ -21,7 +21,7 @@ import { ContextManager } from './context-manager.js'
 import { StateCoordinator } from './state-coordinator.js'
 import { ArtifactManager } from './artifact-manager.js'
 import { gatesForPhase } from './phase-gate-map.js'
-import { createAIClient } from './ai-client.js'
+import { createAIClient, keySourceFrom } from './ai-client.js'
 import type { AIClient } from './ai-client.js'
 import { logger } from './logger.js'
 
@@ -61,7 +61,7 @@ export class Orchestrator {
     this.aiClient = createAIClient(
       config.agents.ai_provider,
       config.agents.model,
-      config.agents.api_key_env,
+      keySourceFrom(config.agents),
       config.agents.base_url
     )
 

@@ -22,7 +22,15 @@ agents:
   # ai_provider: claude | openai | gemini | openai-compatible
   ai_provider: claude
   model: claude-sonnet-4-6
+  # NAME of the environment variable holding your API key — never the key itself.
+  # aaid reads the key at run time from, in order: the environment, a .env beside
+  # this file, then api_key_command below.
   api_key_env: ANTHROPIC_API_KEY
+
+  # Optional: keep the key out of the filesystem entirely. Any command that prints
+  # the key works — 1Password, Vault, az keyvault, aws secretsmanager, gcloud.
+  # Consulted only when the environment variable above is unset.
+  # api_key_command: "op read op://Vault/anthropic/credential"
   # base_url is required only for openai-compatible providers:
   #   Ollama (local):  http://localhost:11434/v1  (no api_key_env needed)
   #   LM Studio:       http://localhost:1234/v1
@@ -40,6 +48,22 @@ agents:
   #   dev:       claude-sonnet-4-6    # implementation → balanced
   #   docs:      claude-haiku-4-5-20251001     # documentation → fastest/cheapest
   #   devops:    claude-haiku-4-5-20251001     # boilerplate infra → fastest/cheapest
+
+# AI-assistance attribution. Every commit gets an AAID-Level trailer recording how
+# it was produced, so `aaid report ai-usage` can answer how much of the codebase is
+# AI-assisted — and whether AI-touched code passes gates as often as hand-written code.
+# See docs/adr/ADR-001-ai-assistance-attribution.md
+attribution:
+  enabled: true
+  coauthor: true            # also emit Co-Authored-By so the git host UI shows it
+  # coauthor_domain: "yourcompany.com"
+
+reports:
+  # aggregate | pseudonymous | named — governs whether contributor reports may
+  # identify people. Aggregate by default: per-developer AI metrics tend to get
+  # gamed (which corrupts the org-level data), and naming individuals can carry
+  # works-council or GDPR obligations in EU engagements.
+  contributor_identity: aggregate
 
 standards:
   enforce: strict            # strict | warn | off

@@ -2,7 +2,7 @@ import { Command } from 'commander'
 import chalk from 'chalk'
 import ora from 'ora'
 import { loadConfig } from '../../core/config-loader.js'
-import { createAIClient } from '../../core/ai-client.js'
+import { createAIClient, keySourceFrom } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import { competitorAnalysisSkill } from '../../skills/definitions/competitor-analysis.skill.js'
 import { gtmStrategySkill } from '../../skills/definitions/gtm-strategy.skill.js'
@@ -134,7 +134,7 @@ async function runSkill(
     const aiClient = createAIClient(
       config.agents.ai_provider,
       config.agents.model,
-      config.agents.api_key_env,
+      keySourceFrom(config.agents),
       config.agents.base_url
     )
 

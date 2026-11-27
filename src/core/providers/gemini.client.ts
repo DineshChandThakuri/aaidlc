@@ -7,13 +7,9 @@ export class GeminiClient implements AIClient {
   private model: string
   private maxAttempts = 3
 
-  constructor(model: string, apiKeyEnv?: string) {
+  /** Takes an already-resolved key — see `createAIClient`. */
+  constructor(model: string, apiKey: string) {
     this.model = model
-    const envName = apiKeyEnv ?? 'GOOGLE_API_KEY'
-    const apiKey = process.env[envName]
-    if (!apiKey) {
-      throw new Error(`Missing API key. Set the ${envName} environment variable.`)
-    }
     this.genAI = new GoogleGenerativeAI(apiKey)
   }
 

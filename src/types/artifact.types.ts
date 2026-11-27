@@ -1,8 +1,11 @@
 export type ArtifactKind =
-  | 'project-plan' | 'roadmap' | 'brd' | 'prd' | 'srs'
+  | 'requirements' | 'project-plan' | 'roadmap' | 'brd' | 'prd' | 'srs'
   | 'design' | 'architecture' | 'adr' | 'competitor-analysis' | 'gtm'
   | 'backlog' | 'sprint' | 'epic' | 'story' | 'daily-log'
   | 'changelog' | 'deferred'
+  // Homes for the non-PM agents. Before 1.15.0 these agents produced output that
+  // was recorded in state history and never written to disk.
+  | 'test-strategy' | 'threat-model' | 'code-review' | 'documentation' | 'deployment'
 
 export type ArtifactCategory = 'planning' | 'implementation'
 

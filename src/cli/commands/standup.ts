@@ -5,7 +5,7 @@ import chalk from 'chalk'
 import ora from 'ora'
 import { loadConfig } from '../../core/config-loader.js'
 import { StateCoordinator } from '../../core/state-coordinator.js'
-import { createAIClient } from '../../core/ai-client.js'
+import { createAIClient, keySourceFrom } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import type { Sprint, Story, ProjectStatus } from '../../types/artifact.types.js'
 import type { AaidConfig } from '../../types/config.types.js'
@@ -252,7 +252,7 @@ async function runOrchestratedStandup(
   const ai = createAIClient(
     config.agents.ai_provider,
     config.agents.model,
-    config.agents.api_key_env,
+    keySourceFrom(config.agents),
     config.agents.base_url
   )
 

@@ -15,6 +15,7 @@ import { CodeStandardsGate } from '../../gates/code-standards.gate.js'
 import { TestCoverageGate } from '../../gates/test-coverage.gate.js'
 import { SecurityScanGate } from '../../gates/security-scan.gate.js'
 import type { GateBypass } from '../../types/agent.types.js'
+import type { GateResult } from '../../types/gate.types.js'
 
 // ---------------------------------------------------------------------------
 // Valid gate names
@@ -108,6 +109,12 @@ export function registerGateCommand(program: Command): void {
         const runner = await buildRunner(coordinator)
 
         let anyBlockingFailure = false
+        // Collected so gate history is written once, after the run, rather than
+        // mutating state per gate. Until 2.1.0 these results were computed and
+        // then thrown away: only the `aaid run <agent>` orchestrator recorded
+        // them, so a standalone `aaid gate run` left `AAID-Gates` empty on the
+        // commit and the gate-pass column blank in every report.
+        const recorded: GateResult[] = []
 
         if (gateName === 'all') {
           // In staged mode, only run the two file-based gates
@@ -118,6 +125,7 @@ export function registerGateCommand(program: Command): void {
           spinner.stop()
           for (const gName of gatesToRun) {
             const result = await runner.run(gName, envelope, config, staged, appPath)
+            recorded.push(result)
             if (!result.passed && result.blocking) anyBlockingFailure = true
           }
           if (anyBlockingFailure) {
@@ -129,6 +137,7 @@ export function registerGateCommand(program: Command): void {
         } else {
           spinner.stop()
           const result = await runner.run(gateName, envelope, config, staged, appPath)
+          recorded.push(result)
           if (!result.passed && result.blocking) {
             anyBlockingFailure = true
             logger.error(`Gate "${gateName}" failed (blocking).`)
@@ -136,6 +145,28 @@ export function registerGateCommand(program: Command): void {
             logger.warn(`Gate "${gateName}" failed (non-blocking).`)
           } else {
             logger.success(`Gate "${gateName}" passed.`)
+          }
+        }
+
+        // Persist gate history so the result reaches the commit trailer and the
+        // reports. Failures are recorded too — a report that only ever saw passes
+        // would make the gate-pass rate meaningless.
+        if (recorded.length > 0) {
+          try {
+            await coordinator.mutate(state => {
+              for (const result of recorded) {
+                const stamped: GateResult = { ...result, scope: staged ? 'staged' : 'full' }
+                state.sdlc.gates.lastRun[result.gate] = result.timestamp
+                state.sdlc.gates.results[result.gate] = stamped
+              }
+            })
+          } catch (err: unknown) {
+            // Never turn a passing gate run into a failure over bookkeeping: the
+            // exit code must keep reflecting the gates, not the state write.
+            logger.warn(
+              `Gates ran, but recording the result failed — this run will not appear in reports. ` +
+              `${err instanceof Error ? err.message : String(err)}`
+            )
           }
         }
 

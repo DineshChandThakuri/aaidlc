@@ -7,6 +7,7 @@ import { RequirementsStrategy } from './strategies/requirements.strategy.js'
 import { CompetitorAnalysisStrategy } from './strategies/competitor-analysis.strategy.js'
 import { GtmStrategy } from './strategies/gtm.strategy.js'
 import { ProjectPlanStrategy } from './strategies/project-plan.strategy.js'
+import { RoadmapStrategy } from './strategies/roadmap.strategy.js'
 import { BrdStrategy } from './strategies/brd.strategy.js'
 import { PrdStrategy } from './strategies/prd.strategy.js'
 import { SrsStrategy } from './strategies/srs.strategy.js'
@@ -39,6 +40,7 @@ export class PmAgent extends BaseAgent {
       new CompetitorAnalysisStrategy(),
       new GtmStrategy(),
       new ProjectPlanStrategy(),
+      new RoadmapStrategy(),
       new BrdStrategy(),
       new PrdStrategy(),
       new SrsStrategy(),

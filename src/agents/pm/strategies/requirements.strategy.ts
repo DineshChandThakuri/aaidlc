@@ -115,17 +115,21 @@ export class RequirementsStrategy implements PmStrategy {
   readonly task = 'requirements'
   readonly aliases = ['req', 'stories']
   readonly description = 'Generate epics, user stories, BRD outline, NFRs, and open questions'
-  readonly artifactKind = undefined
+  readonly artifactKind = 'requirements' as const
 
   async execute(
     envelope: ContextEnvelope,
     _config: AaidConfig,
     aiClient: AIClient,
-    _artifactManager: ArtifactManager
+    artifactManager: ArtifactManager
   ): Promise<PmOutput> {
     const userMessage = buildUserMessage(envelope)
     const raw = await aiClient.complete(SYSTEM_PROMPT, userMessage, { maxTokens: 8192 })
     const sections = parseSections(raw)
+
+    // Until 1.15.0 this strategy returned its output without ever writing it, so
+    // `aaid run pm --task requirements` reported success and produced no file.
+    await artifactManager.writePlanningArtifact('requirements', raw)
 
     return {
       task: this.task,

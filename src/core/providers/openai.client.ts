@@ -7,14 +7,13 @@ export class OpenAIClient implements AIClient {
   private model: string
   private maxAttempts = 3
 
-  constructor(model: string, apiKeyEnv?: string, baseUrl?: string) {
+  /**
+   * Takes an already-resolved key — see `createAIClient`, which owns resolution
+   * and rejects a missing key before constructing this. `apiKey` is only
+   * undefined for a local openai-compatible endpoint reached via `baseUrl`.
+   */
+  constructor(model: string, apiKey: string | undefined, baseUrl?: string) {
     this.model = model
-    const envName = apiKeyEnv ?? 'OPENAI_API_KEY'
-    const apiKey = process.env[envName]
-
-    if (!apiKey && !baseUrl) {
-      throw new Error(`Missing API key. Set the ${envName} environment variable.`)
-    }
 
     this.client = new OpenAI({
       apiKey: apiKey ?? 'no-key-required',

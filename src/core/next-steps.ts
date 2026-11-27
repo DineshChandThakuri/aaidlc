@@ -107,10 +107,23 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
   'pm-project-plan': () => ({
     heading: 'project plan generated',
     hints: [
+      { label: 'Roadmap (chat)',    cmd: '/aaid-roadmap',        note: 'visual timeline derived from this plan' },
+      { label: 'Roadmap (CLI)',     cmd: 'aaid run pm --task roadmap' },
       { label: 'Requirements (CLI)',cmd: 'aaid run pm --task requirements' },
       { label: 'Requirements (chat)',cmd: '/aaid-requirements',   note: 'Claude Code / Copilot' },
       { label: 'Backlog (CLI)',     cmd: 'aaid run pm --task backlog' },
     ],
+  }),
+
+  'pm-roadmap': () => ({
+    heading: 'roadmap generated — markdown gantt + standalone HTML timeline',
+    hints: [
+      { label: 'Open the HTML',     cmd: 'aaid_artifacts/planning/roadmap/roadmap.html', note: 'print → save as PDF to share' },
+      { label: 'Review roadmap',    cmd: 'aaid review roadmap',   note: 'or /aaid-review roadmap in chat' },
+      { label: 'Re-render (no AI)', cmd: 'aaid roadmap',          note: 'after hand-editing dates in the yaml block' },
+      { label: 'Plan Sprint 01',    cmd: 'aaid sprint plan' },
+    ],
+    tip: 'Dates live in the roadmap-data yaml block inside roadmap.md — edit there, then run `aaid roadmap` to redraw both views',
   }),
 
   'migrate': () => ({
@@ -255,6 +268,110 @@ const HINTS: Record<string, (meta: Record<string, string>) => HintConfig> = {
       { label: 'Sprint status',     cmd: 'aaid sprint status' },
       { label: 'Close sprint',      cmd: 'aaid sprint complete', note: 'if all stories done' },
     ],
+  }),
+
+  // ── Attribution & reporting ────────────────────────────────────────────────
+
+  commit: (meta) => ({
+    heading: `committed as ${meta.level ?? 'attributed'}`,
+    hints: [
+      { label: 'Open a PR (CLI)',   cmd: 'aaid pr --push' },
+      { label: 'Open a PR (chat)',  cmd: '/aaid-pr',                    note: 'Claude Code / Copilot' },
+      { label: 'Commit more (CLI)', cmd: 'aaid commit --all' },
+      { label: 'AI usage report',   cmd: 'aaid report ai-usage --since 30d' },
+    ],
+    tip: 'Plain `git commit` is attributed too — the prepare-commit-msg hook stamps it silently',
+  }),
+
+  pr: (meta) => ({
+    heading: `${meta.noun ?? 'pull request'} open — ${meta.level ?? 'attributed'}`,
+    hints: [
+      { label: 'Refresh after commits', cmd: 'aaid pr --update', note: 'restates the attribution block' },
+      { label: 'AI usage report',   cmd: 'aaid report ai-usage --since 30d' },
+      { label: 'Gate health',       cmd: 'aaid report gates' },
+      { label: 'Reports (chat)',    cmd: '/aaid-report',                note: 'Claude Code / Copilot' },
+    ],
+    tip: 'Re-run `aaid pr --update` after pushing more commits so the block matches the branch',
+  }),
+
+  'report-ai-usage': () => ({
+    heading: 'AI usage report written',
+    hints: [
+      { label: 'Group by month',    cmd: 'aaid report ai-usage --group-by month' },
+      { label: 'Group by story',    cmd: 'aaid report ai-usage --group-by story' },
+      { label: 'Export for a dashboard', cmd: 'aaid report ai-usage --format csv --stdout' },
+      { label: 'Gate health',       cmd: 'aaid report gates' },
+      { label: 'All reports (chat)',cmd: '/aaid-report',                note: 'Claude Code / Copilot' },
+    ],
+    tip: 'Needs no API key — safe to run in CI across every repo',
+  }),
+
+  'report-gates': () => ({
+    heading: 'gate health report written',
+    hints: [
+      { label: 'Re-run a gate',     cmd: 'aaid gate run code-standards', note: 'CLI, in terminal' },
+      { label: 'AI usage report',   cmd: 'aaid report ai-usage --since 30d' },
+      { label: 'All reports (chat)',cmd: '/aaid-report',                 note: 'Claude Code / Copilot' },
+    ],
+  }),
+
+  'report-exec': () => ({
+    heading: 'status summary written',
+    hints: [
+      { label: 'Share it',          cmd: '/aaid-publish',               note: 'render to HTML for a client' },
+      { label: 'Sprint detail',     cmd: 'aaid report sprint' },
+      { label: 'Gate detail',       cmd: 'aaid report gates' },
+      { label: 'AI usage detail',   cmd: 'aaid report ai-usage --since 30d' },
+    ],
+    tip: 'Composes the other reports, so no number here can disagree with its detail report',
+  }),
+
+  'report-sprint': () => ({
+    heading: 'sprint report written',
+    hints: [
+      { label: 'Velocity',          cmd: 'aaid report velocity' },
+      { label: 'Flow / cycle time', cmd: 'aaid report flow' },
+      { label: 'Sprint board (chat)', cmd: '/aaid-sprint-board',        note: 'Claude Code / Copilot' },
+      { label: 'Update a story',    cmd: '/aaid-story-update',          note: 'Claude Code / Copilot' },
+    ],
+  }),
+
+  'report-backlog': () => ({
+    heading: 'backlog report written',
+    hints: [
+      { label: 'Groom it (chat)',   cmd: '/aaid-backlog-groom',         note: 'Claude Code / Copilot' },
+      { label: 'Plan a sprint',     cmd: 'aaid sprint plan',            note: 'CLI, in terminal' },
+      { label: 'Velocity',          cmd: 'aaid report velocity' },
+    ],
+    tip: 'Unestimated stories are excluded from every points total — groom them before planning',
+  }),
+
+  'report-velocity': () => ({
+    heading: 'velocity report written',
+    hints: [
+      { label: 'Flow / cycle time', cmd: 'aaid report flow' },
+      { label: 'Sprint detail',     cmd: 'aaid report sprint' },
+      { label: 'Status summary',    cmd: 'aaid report exec' },
+    ],
+  }),
+
+  'report-flow': () => ({
+    heading: 'flow report written',
+    hints: [
+      { label: 'Velocity',          cmd: 'aaid report velocity' },
+      { label: 'Status summary',    cmd: 'aaid report exec' },
+      { label: 'AI usage',          cmd: 'aaid report ai-usage --since 90d' },
+    ],
+    tip: 'The 85th percentile is the honest number to commit to, not the median',
+  }),
+
+  'report-contributors': () => ({
+    heading: 'contributors report written',
+    hints: [
+      { label: 'AI usage',          cmd: 'aaid report ai-usage --since 90d' },
+      { label: 'Status summary',    cmd: 'aaid report exec' },
+    ],
+    tip: 'Aggregate by default — set reports.contributor_identity to break it down',
   }),
 }
 

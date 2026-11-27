@@ -3,7 +3,7 @@ import ora from 'ora'
 import path from 'path'
 import fs from 'fs-extra'
 import { loadConfig } from '../../core/config-loader.js'
-import { createAIClient } from '../../core/ai-client.js'
+import { createAIClient, keySourceFrom } from '../../core/ai-client.js'
 import { logger } from '../../core/logger.js'
 import { printWorkflowHint } from '../../core/next-steps.js'
 import type { AaidConfig, LanguageType } from '../../types/config.types.js'
@@ -216,7 +216,7 @@ export function registerMigrateCommand(program: Command): void {
         const aiClient = createAIClient(
           config.agents.ai_provider,
           config.agents.model,
-          config.agents.api_key_env,
+          keySourceFrom(config.agents),
           config.agents.base_url
         )
 

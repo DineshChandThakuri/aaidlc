@@ -296,9 +296,12 @@ Example: \`- [ ] AC-2: requires external OAuth provider not yet integrated\``
   // -------------------------------------------------------------------------
 
   async applyDevOutput(output: DevAgentOutput): Promise<void> {
-    // 1. Write source and test files to disk
+    // 1. Write source and test files to disk. Registered with the artifact manager
+    //    so commit attribution can tell these files came from an agent run.
     await fs.outputFile(output.sourceFile.path, output.sourceFile.content)
     await fs.outputFile(output.testFile.path, output.testFile.content)
+    this.artifactManager.noteWrite(output.sourceFile.path)
+    this.artifactManager.noteWrite(output.testFile.path)
 
     // 2. Retrieve the current story object for artifact updates
     const story = await this.resolve(output.storyId)

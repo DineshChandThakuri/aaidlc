@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { logger } from './logger.js'
 import { OpenAIClient } from './providers/openai.client.js'
 import { GeminiClient } from './providers/gemini.client.js'
+import { resolveApiKey, defaultApiKeyEnv, apiKeyHelp, type ApiKeySource } from './api-key.js'
 
 export interface CompletionOptions {
   maxTokens?: number
@@ -18,13 +19,8 @@ export class ClaudeClient implements AIClient {
   private model: string
   private maxAttempts = 3
 
-  constructor(model: string, apiKeyEnv?: string) {
-    const apiKey = process.env[apiKeyEnv ?? 'ANTHROPIC_API_KEY']
-    if (!apiKey) {
-      throw new Error(
-        `Missing API key. Set the ${apiKeyEnv ?? 'ANTHROPIC_API_KEY'} environment variable.`
-      )
-    }
+  /** Takes an already-resolved key — see `createAIClient`. */
+  constructor(model: string, apiKey: string) {
     this.client = new Anthropic({ apiKey })
     this.model = model
   }
@@ -86,24 +82,45 @@ export class ClaudeClient implements AIClient {
   }
 }
 
+/** Builds the key source for the configured provider from an `agents` config block. */
+export function keySourceFrom(agents: {
+  api_key_env?: string
+  api_key_command?: string
+}): ApiKeySource {
+  return { envName: agents.api_key_env, command: agents.api_key_command }
+}
+
 export function createAIClient(
   provider: string,
   model: string,
-  apiKeyEnv?: string,
+  keySource: ApiKeySource = {},
   baseUrl?: string
 ): AIClient {
+  if (!['claude', 'openai', 'gemini', 'openai-compatible'].includes(provider)) {
+    throw new Error(
+      `Unsupported AI provider: '${provider}'. Supported: claude | openai | gemini | openai-compatible`
+    )
+  }
+
+  // Single point where a credential enters the process. Keep it that way: the
+  // clients below receive the value and never look at the environment themselves.
+  const apiKey = resolveApiKey(provider, keySource)
+
+  // A local openai-compatible endpoint (Ollama, LM Studio) needs no credential.
+  const keyOptional = provider === 'openai-compatible' && Boolean(baseUrl)
+
+  if (!apiKey && !keyOptional) {
+    throw new Error(apiKeyHelp(provider, keySource.envName ?? defaultApiKeyEnv(provider)))
+  }
+
   switch (provider) {
     case 'claude':
-      return new ClaudeClient(model, apiKeyEnv)
+      return new ClaudeClient(model, apiKey as string)
     case 'openai':
-      return new OpenAIClient(model, apiKeyEnv)
+      return new OpenAIClient(model, apiKey as string)
     case 'gemini':
-      return new GeminiClient(model, apiKeyEnv)
-    case 'openai-compatible':
-      return new OpenAIClient(model, apiKeyEnv, baseUrl)
+      return new GeminiClient(model, apiKey as string)
     default:
-      throw new Error(
-        `Unsupported AI provider: '${provider}'. Supported: claude | openai | gemini | openai-compatible`
-      )
+      return new OpenAIClient(model, apiKey, baseUrl)
   }
 }
