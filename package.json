@@ -45,7 +45,7 @@
   "bugs": {
     "url": "https://github.com/DineshChandThakuri/aaidlc/issues"
   },
-  "homepage": "https://github.com/DineshChandThakuri/aaidlc#readme",
+  "homepage": "https://aaidlc.com",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.24.0",
     "@google/generative-ai": "^0.24.1",
