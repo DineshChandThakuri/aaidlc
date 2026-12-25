@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in aaidlc isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `aaid init` in …
+        2. Type `/aaid-…` in Claude Code
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: aaidlc version
+      description: Output of `aaid --version`
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version and OS
+      placeholder: Node 22.11, macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI provider / tool
+      multiple: true
+      options:
+        - Claude Code
+        - GitHub Copilot
+        - Anthropic API
+        - Gemini
+        - OpenAI-compatible / self-hosted
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output or logs
+      description: Remove API keys, tokens and private project details before pasting.
+      render: shell
