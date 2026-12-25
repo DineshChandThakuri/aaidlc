@@ -881,13 +881,9 @@ The hook requires a `.git` directory at the workspace root (monorepo) or inside 
 
 ## Contributing
 
-1. Fork and clone the repo
-2. `npm install && npm run build` — must produce zero TypeScript errors
-3. `npm test` — all tests must pass
-4. `npm run lint` — zero ESLint errors
-5. Open a PR with a description of what changed and why
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout and the pull request process.
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`
+In short: fork the repo, make your change on a branch with tests, check that `npm run build` and `npm test` pass, and open a pull request against `main` using [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`).
 
 ---
 

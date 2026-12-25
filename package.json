@@ -34,9 +34,18 @@
     "templates",
     "docs",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DineshChandThakuri/aaidlc.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DineshChandThakuri/aaidlc/issues"
+  },
+  "homepage": "https://github.com/DineshChandThakuri/aaidlc#readme",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.24.0",
     "@google/generative-ai": "^0.24.1",
